@@ -417,6 +417,98 @@
         });
     }
 
+    function initPenunjangDetail() {
+        document.querySelectorAll('[data-pj-status-select="1"]').forEach(function (selectEl) {
+            function syncPjState() {
+                const v = selectEl.value;
+                selectEl.classList.toggle('is-ada', v === 'ADA');
+                selectEl.classList.toggle('is-tidak-ada', v === 'TIDAK_ADA');
+            }
+
+            syncPjState();
+            selectEl.addEventListener('change', syncPjState);
+        });
+
+        const uploadModalEl = document.getElementById('modalUploadBerkasPenunjang');
+        const uploadKeyInput = document.getElementById('uploadPenunjangItemKey');
+        const uploadLabelEl = document.getElementById('uploadPenunjangItemLabel');
+        const uploadForm = document.getElementById('formUploadBerkasPenunjang');
+        const uploadFileInput = document.getElementById('uploadPenunjangFile');
+
+        document.addEventListener('click', function (ev) {
+            const uploadBtn = ev.target.closest('[data-pj-upload-btn="1"]');
+            if (uploadBtn && uploadModalEl && uploadKeyInput) {
+                const itemKey = uploadBtn.getAttribute('data-item-key') || '';
+                const itemLabel = uploadBtn.getAttribute('data-item-label') || itemKey;
+                uploadKeyInput.value = itemKey;
+                if (uploadLabelEl) {
+                    uploadLabelEl.textContent = itemLabel;
+                }
+                if (uploadFileInput) {
+                    uploadFileInput.value = '';
+                }
+                if (window.bootstrap && typeof window.bootstrap.Modal === 'function') {
+                    window.bootstrap.Modal.getOrCreateInstance(uploadModalEl).show();
+                }
+                return;
+            }
+
+            const delBtn = ev.target.closest('[data-pj-delete-berkas="1"]');
+            if (delBtn) {
+                const berkasId = delBtn.getAttribute('data-berkas-id') || '';
+                const berkasName = delBtn.getAttribute('data-berkas-name') || 'berkas ini';
+                const delForm = document.getElementById('formHapusBerkasPenunjang');
+                const delIdInput = document.getElementById('hapusPenunjangBerkasId');
+
+                if (!delForm || !delIdInput || !berkasId) {
+                    return;
+                }
+
+                if (window.SMV && typeof window.SMV.confirm === 'function') {
+                    window.SMV.confirm({
+                        title: 'Hapus berkas lampiran?',
+                        message: 'Anda akan menghapus lampiran "' + berkasName + '". Tindakan ini tidak dapat dibatalkan.',
+                        confirmLabel: 'Ya, Hapus',
+                        variant: 'danger',
+                        onConfirm: function (_modal, okBtn) {
+                            window.SMV.setLoading(okBtn, true, 'Menghapus...');
+                            delIdInput.value = berkasId;
+                            delForm.submit();
+                        },
+                    });
+                }
+            }
+        });
+
+        if (uploadForm && uploadFileInput) {
+            uploadForm.addEventListener('submit', function (ev) {
+                const file = uploadFileInput.files && uploadFileInput.files[0];
+                const maxBytes = Number(uploadForm.getAttribute('data-max-bytes')) || (15 * 1024 * 1024);
+
+                if (!file) {
+                    ev.preventDefault();
+                    if (window.SMV) {
+                        window.SMV.toast('danger', 'Pilih berkas terlebih dahulu.');
+                    }
+                    return;
+                }
+
+                if (file.size > maxBytes) {
+                    ev.preventDefault();
+                    if (window.SMV) {
+                        window.SMV.toast('danger', 'Ukuran berkas melebihi batas maksimal 15 MB.');
+                    }
+                    return;
+                }
+
+                const submitBtn = uploadForm.querySelector('button[type="submit"]');
+                if (submitBtn && window.SMV) {
+                    window.SMV.setLoading(submitBtn, true, 'Mengunggah...');
+                }
+            });
+        }
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         document.querySelectorAll('[data-smv-print]').forEach(function (btn) {
             btn.addEventListener('click', function () {
@@ -427,5 +519,6 @@
         initDashboardCharts();
         initChecklistSelects();
         initBerkasUploader();
+        initPenunjangDetail();
     });
 })();

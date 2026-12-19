@@ -146,31 +146,3 @@ $activeLabel = $hasExplicitDivision && isset($divisions[$selectedDivisi])
 <div class="text-center small text-muted mt-3 pt-3 border-top">
     Lupa password atau akun terkunci? Hubungi administrator.
 </div>
-
-<?php
-$extraScripts = <<<'HTML'
-<script>
-(function () {
-    'use strict';
-    var sel = document.getElementById('divisi');
-    var liveLabel = document.getElementById('smvLoginLiveLabel');
-    if (!sel) {
-        return;
-    }
-
-    function syncDivision() {
-        var opt = sel.options[sel.selectedIndex];
-        var val = sel.value || 'pkp';
-        document.body.setAttribute('data-division', val);
-        if (liveLabel) {
-            liveLabel.textContent = (opt && opt.value)
-                ? (opt.getAttribute('data-label') || opt.textContent)
-                : 'Pilih level akses';
-        }
-    }
-
-    sel.addEventListener('change', syncDivision);
-})();
-</script>
-HTML;
-?>

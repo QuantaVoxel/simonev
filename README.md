@@ -18,8 +18,8 @@ Sistem Informasi Monitoring dan Evaluasi terpadu untuk tiga divisi operasional *
 | **Fondasi Core MVC, Composer PSR-4 & Keamanan** | Selesai | Front Controller `public/index.php`, Router, Middleware (`auth`, `session_validator`, `role`, `csrf`, `guest`, `setup_guard`, `security_headers`), PDO 100%, `.htaccess` berlapis. |
 | **Database: 23 Tabel, Auto Migrasi, Seeder & Rollback** | Selesai | 5 file migrasi (`schema_migrations` + 22 tabel domain), `CoreSeeder`, `DemoSeeder`, CLI `bin/console`, advisory lock `GET_LOCK`, dan auto-migrasi khusus `APP_ENV=local`. |
 | **Design System BPJS & App Shell Offline** | Selesai | `layouts/app.php` & `layouts/auth.php`, `public/assets/css/app.css` (`.smv-*`, WCAG 2.1 AA), `public/assets/js/app.js` (`SMV.toast`, `SMV.confirm`), Bootstrap 5.3.3 & Font Awesome 6 lokal. |
-| **Auth, Setup, Portal Admin, Pengguna, Pengaturan & Akun** | Selesai | Terverifikasi melalui 23 test PHPUnit (281 assertions) dan uji jalan MySQL/HTTP. |
-| **Modul PKP, Kepesertaan & Yanfaskes** | Tahap Lanjutan | Rute `/pkp`, `/kepesertaan`, `/yanfaskes` saat ini menampilkan halaman beranda placeholder terproteksi RBAC; implementasi penuh mengikuti backlog fase lanjutan. Kode lama prosedural tersimpan aman pada git tag `legacy-baseline`. |
+| **Auth, Setup, Portal Admin, Pengguna, Pengaturan & Akun** | Selesai | Terverifikasi melalui pengujian PHPUnit dan uji jalan MySQL/HTTP. |
+| **Modul PKP, Kepesertaan & Yanfaskes** | Selesai | Seluruh modul divisi (SiBlast, PDTT & Ekspor Excel BAR, Yanfaskes FKTP/FKRTL/Penunjang, Import/Export CSV & ZIP, serta ETL data lama) aktif dan terproteksi RBAC + CSRF. Arsip skrip SQL lama berada di `database/legacy/` (dan snapshot kode lama pada git tag `legacy-baseline`). |
 
 ---
 

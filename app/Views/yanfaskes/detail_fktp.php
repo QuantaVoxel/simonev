@@ -52,6 +52,7 @@ $pageActions = (string) ob_get_clean();
 <input type="file"
        id="smvBerkasPicker"
        class="d-none"
+       aria-label="Pilih berkas untuk diunggah"
        accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx">
 
 <!-- Kartu Skor Kelengkapan FKTP -->

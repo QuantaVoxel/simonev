@@ -58,8 +58,8 @@ final class PortalController extends Controller
                 'url' => '/pkp',
                 'icon' => 'fa-solid fa-paper-plane',
                 'active_users' => (int) ($byDivisi['pkp']['aktif'] ?? 0),
-                'status_label' => 'Tahap Misi Berikutnya',
-                'status_class' => 'smv-badge-info',
+                'status_label' => 'Aktif',
+                'status_class' => 'smv-badge-success',
                 'meta' => ((int) ($byDivisi['pkp']['aktif'] ?? 0)) . ' akun aktif',
             ],
             [
@@ -69,8 +69,8 @@ final class PortalController extends Controller
                 'url' => '/kepesertaan',
                 'icon' => 'fa-solid fa-building-user',
                 'active_users' => (int) ($byDivisi['kepesertaan']['aktif'] ?? 0),
-                'status_label' => 'Tahap Misi Berikutnya',
-                'status_class' => 'smv-badge-info',
+                'status_label' => 'Aktif',
+                'status_class' => 'smv-badge-success',
                 'meta' => ((int) ($byDivisi['kepesertaan']['aktif'] ?? 0)) . ' akun aktif',
             ],
             [
@@ -80,8 +80,8 @@ final class PortalController extends Controller
                 'url' => '/yanfaskes',
                 'icon' => 'fa-solid fa-hospital',
                 'active_users' => (int) ($byDivisi['yanfaskes']['aktif'] ?? 0),
-                'status_label' => 'Tahap Misi Berikutnya',
-                'status_class' => 'smv-badge-info',
+                'status_label' => 'Aktif',
+                'status_class' => 'smv-badge-success',
                 'meta' => ((int) ($byDivisi['yanfaskes']['aktif'] ?? 0)) . ' akun aktif',
             ],
             [
@@ -123,36 +123,6 @@ final class PortalController extends Controller
                 'php_version' => PHP_VERSION,
                 'db_version' => $dbVersion,
             ],
-        ]);
-    }
-
-    public function pkpPlaceholder(Request $request): Response
-    {
-        return $this->view('pkp/index', [
-            'pageTitle' => 'Modul PKP — SiBlast',
-            'pageSubtitle' => 'Penagihan peserta, AutoDebit, REHAB, serta rekapitulasi PPU BU & PPU PN.',
-            'breadcrumbs' => ['PKP — SiBlast' => null],
-            'activeDivisi' => 'pkp',
-        ]);
-    }
-
-    public function kepesertaanPlaceholder(Request $request): Response
-    {
-        return $this->view('kepesertaan/dashboard', [
-            'pageTitle' => 'Modul Kepesertaan — PDTT',
-            'pageSubtitle' => 'Master Badan Usaha, Sub Unit, Rekonsiliasi PDTT (VLOOKUP), dan cetak Berita Acara Rekonsiliasi.',
-            'breadcrumbs' => ['Kepesertaan — PDTT' => null],
-            'activeDivisi' => 'kepesertaan',
-        ]);
-    }
-
-    public function yanfaskesPlaceholder(Request $request): Response
-    {
-        return $this->view('yanfaskes/dashboard', [
-            'pageTitle' => 'Modul Yanfaskes — Rekredensialing',
-            'pageSubtitle' => 'Monitoring kelengkapan berkas dan checklist rekredensialing FKTP, FKRTL, serta Faskes Penunjang.',
-            'breadcrumbs' => ['Yanfaskes — Rekredensialing' => null],
-            'activeDivisi' => 'yanfaskes',
         ]);
     }
 }

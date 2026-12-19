@@ -26,19 +26,6 @@ $pageActions = '<a href="' . $e($url('/kepesertaan/panduan')) . '" class="smv-bt
     . '<i class="fa-solid fa-book-open" aria-hidden="true"></i>'
     . '<span>Dokumen &amp; Panduan</span>'
     . '</a>';
-
-$extraScripts = <<<'HTML'
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    var selectTahun = document.getElementById('tahunDash');
-    if (selectTahun && selectTahun.form) {
-        selectTahun.addEventListener('change', function () {
-            selectTahun.form.submit();
-        });
-    }
-});
-</script>
-HTML;
 ?>
 
 <form method="get" action="<?= $e($url('/kepesertaan')) ?>" class="d-flex flex-wrap align-items-center gap-2 mb-3">
@@ -46,7 +33,7 @@ HTML;
         <i class="fa-solid fa-calendar-days" aria-hidden="true"></i>
         <span>Tahun</span>
     </label>
-    <select name="tahun" id="tahunDash" class="form-select form-select-sm w-auto">
+    <select name="tahun" id="tahunDash" class="form-select form-select-sm w-auto" data-smv-autosubmit="1">
         <?php foreach ($opsiTahun as $tahunOpt): ?>
             <?php $y = (int) $tahunOpt; ?>
             <option value="<?= $y ?>"<?= $y === $tahunPilih ? ' selected' : '' ?>><?= $y ?></option>

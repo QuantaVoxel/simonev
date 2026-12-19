@@ -393,5 +393,69 @@
                 target.form.submit();
             }
         });
+
+        // 7. Sinkronisasi label divisi & warna aksen halaman Login
+        const loginDivSelect = document.getElementById('divisi');
+        const loginLiveLabel = document.getElementById('smvLoginLiveLabel');
+        if (loginDivSelect && document.body.classList.contains('smv-auth-body')) {
+            const syncDivision = function () {
+                const opt = loginDivSelect.options[loginDivSelect.selectedIndex];
+                const val = loginDivSelect.value || 'pkp';
+                document.body.setAttribute('data-division', val);
+                if (loginLiveLabel) {
+                    loginLiveLabel.textContent = (opt && opt.value)
+                        ? (opt.getAttribute('data-label') || opt.textContent)
+                        : 'Pilih level akses';
+                }
+            };
+            loginDivSelect.addEventListener('change', syncDivision);
+        }
+
+        // 8. Indikator kekuatan & kesesuaian password di halaman Akun (/akun)
+        const pwInput = document.getElementById('new_password');
+        const pwConfirm = document.getElementById('new_password_confirmation');
+        const meterBar = document.getElementById('smvPwMeterBar');
+        const meterText = document.getElementById('smvPwMeterText');
+        const matchText = document.getElementById('smvPwMatchText');
+
+        if (pwInput || pwConfirm) {
+            const updateMatch = function () {
+                if (!pwInput || !pwConfirm || !matchText) {
+                    return;
+                }
+                if (pwConfirm.value === '') {
+                    matchText.textContent = '';
+                    matchText.style.color = '';
+                    return;
+                }
+                const ok = pwInput.value === pwConfirm.value;
+                matchText.textContent = ok ? 'Password cocok.' : 'Password belum sama.';
+                matchText.style.color = ok ? '#006934' : '#A61E2B';
+            };
+
+            if (pwInput && meterBar && meterText) {
+                pwInput.addEventListener('input', function () {
+                    const val = pwInput.value;
+                    let score = 0;
+                    if (val.length >= 8) score++;
+                    if (val.length >= 12) score++;
+                    if (/[a-z]/.test(val) && /[A-Z]/.test(val)) score++;
+                    if (/\d/.test(val)) score++;
+                    if (/[^A-Za-z0-9]/.test(val)) score++;
+
+                    const colors = ['#C62F3B', '#C62F3B', '#92400E', '#92400E', '#006934', '#006934'];
+                    const labels = ['Terlalu pendek', 'Lemah', 'Cukup', 'Cukup', 'Kuat', 'Sangat kuat'];
+
+                    meterBar.style.width = (val !== '' ? Math.max(12, score * 20) : 0) + '%';
+                    meterBar.style.backgroundColor = colors[score];
+                    meterText.textContent = val !== '' ? ('Kekuatan: ' + labels[score]) : 'Kekuatan password';
+                    updateMatch();
+                });
+            }
+
+            if (pwConfirm) {
+                pwConfirm.addEventListener('input', updateMatch);
+            }
+        }
     });
 })();

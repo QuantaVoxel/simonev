@@ -1,0 +1,70 @@
+{
+  "mcpServers": {
+    "AgentsRoom-MCP": {
+      "command": "node",
+      "args": [
+        "/opt/AgentsRoom/resources/app-mcp-server.cjs"
+      ],
+      "env": {
+        "AR_PROJECT_ID": "proj-1797677085592-d8dfs1",
+        "AR_PROJECT_PATH": "/home/venom/Desktop/developement/php/simonev-bpjs",
+        "AR_API_BASE_URL": "https://agentsroom.dev",
+        "AR_SETTINGS_FILE": "/home/venom/.agentsroom/settings.json",
+        "AR_APP_VERSION": "1.313.0",
+        "AR_BRIDGE_FILE": "/home/venom/.agentsroom/browser-bridge.json"
+      }
+    },
+    "AgentsRoom-Test-Runner": {
+      "command": "node",
+      "args": [
+        "/opt/AgentsRoom/resources/test-runner-mcp-server.cjs"
+      ],
+      "env": {
+        "AR_BROWSER_BRIDGE_FILE": "/home/venom/.agentsroom/browser-bridge.json",
+        "AR_BROWSER_PROJECT_ID": "proj-1797677085592-d8dfs1",
+        "AR_PROJECT_PATH": "/home/venom/Desktop/developement/php/simonev-bpjs"
+      }
+    },
+    "AgentsRoom-QA-Tester": {
+      "command": "node",
+      "args": [
+        "/opt/AgentsRoom/resources/qa-tester-mcp-server.cjs"
+      ],
+      "env": {
+        "AR_BROWSER_BRIDGE_FILE": "/home/venom/.agentsroom/browser-bridge.json",
+        "AR_BROWSER_PROJECT_ID": "proj-1797677085592-d8dfs1"
+      }
+    },
+    "AgentsRoom-Browser": {
+      "command": "node",
+      "args": [
+        "/opt/AgentsRoom/resources/browser-mcp-server.cjs"
+      ],
+      "env": {
+        "AR_BROWSER_BRIDGE_FILE": "/home/venom/.agentsroom/browser-bridge.json",
+        "AR_BROWSER_PROJECT_ID": "proj-1797677085592-d8dfs1"
+      }
+    },
+    "AgentsRoom-Chrome": {
+      "command": "node",
+      "args": [
+        "/opt/AgentsRoom/resources/browser-mcp-server.cjs"
+      ],
+      "env": {
+        "AR_BROWSER_BRIDGE_FILE": "/home/venom/.agentsroom/browser-bridge.json",
+        "AR_BROWSER_PROJECT_ID": "proj-1797677085592-d8dfs1",
+        "AR_BROWSER_KIND": "chrome"
+      }
+    },
+    "AgentsRoom-Apps": {
+      "command": "node",
+      "args": [
+        "/opt/AgentsRoom/resources/apps-mcp-server.cjs"
+      ],
+      "env": {
+        "AR_BROWSER_BRIDGE_FILE": "/home/venom/.agentsroom/browser-bridge.json",
+        "AR_BROWSER_PROJECT_ID": "proj-1797677085592-d8dfs1"
+      }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "agentsroom-status": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "[ -f '/home/venom/.agentsroom/hooks/antigravity-hook.cjs' ] || exit 0; 'node' '/home/venom/.agentsroom/hooks/antigravity-hook.cjs' PreInvocation",
+        "timeout": 5
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "[ -f '/home/venom/.agentsroom/hooks/antigravity-hook.cjs' ] || exit 0; 'node' '/home/venom/.agentsroom/hooks/antigravity-hook.cjs' Stop",
+        "timeout": 5
+      }
+    ]
+  }
+}

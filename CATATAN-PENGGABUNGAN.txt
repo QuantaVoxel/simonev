@@ -1,0 +1,34 @@
+CATATAN PENGGABUNGAN  (dasar: simonev-bpjs_1  +  perubahan dari simonev-bpjs (3))
+=================================================================================
+
+DIAMBIL DARI (3)
+  - Yanfaskes: fitur baru (berkas lampiran, status kelengkapan, penunjang APOTEK/LAB/OPTIK, tema.css)
+    dan semua halaman Yanfaskes yang diubah. Folder uploads/ hanya membawa .htaccess dan index.php
+    (2 berkas .xlsx unggahan di (3) SENGAJA tidak dibawa: itu data, bukan kode).
+  - PKP: pkp/index.php versi (3) yang terhubung ke server (pkp/api.php), memakai login terpusat.
+  - Tampilan umum: login.php, hero-bpjs.jpg, logo-bpjs-horizontal.webp, inc/ui.php, inc/bootstrap.php, portal.php.
+  - config.php: SETUP_KEY dikosongkan. Folder nyasar simonev-bpjs/config.php dihapus.
+  - database.sql: tabel Yanfaskes baru (rk_berkas, rk_penunjang*, kolom tahun & wajib).
+
+DIPERTAHANKAN DARI _1 (versi (3) lebih lama untuk bagian ini)
+  - Seluruh modul Kepesertaan (fitur tahun, NIB/NPWP, Sub Unit, template baru, menu "Data Perusahaan").
+  - Pengaturan (pengaturan.php, inc/pengaturan.php): versi _1 (ada jabatan penandatangan, pratinjau).
+    Nilai yang pernah disimpan lewat Pengaturan versi (3) otomatis dipindahkan ke format ini.
+  - index.php di folder utama (pengalih ke login/portal). Catatan: index.php di (3) adalah salinan
+    yanfaskes/index.php yang salah tempat dan akan merusak alamat utama, jadi TIDAK dipakai.
+
+HAL YANG PERLU ANDA KETAHUI
+  1. backup.php dirujuk oleh menu admin (3) tetapi TIDAK ada di zip (3). Tautannya otomatis tersembunyi
+     sampai file backup.php ada di folder utama.
+  2. PKP versi (3) tidak punya fitur kirim Email lewat EmailJS (versi lama _1 punya). WhatsApp tetap ada.
+  3. Database yang sudah berjalan: kolom tahun dan tabel berkas dibuat otomatis. Kolom "wajib" (opsional):
+     jalankan database/migrasi_wajib.sql sekali bila ingin fitur "butir tidak wajib".
+  4. Temuan keamanan yang MASIH ADA dan dijadwalkan diperbaiki berikutnya:
+     - pkp/index.php, fungsi renderLunasTable(): data peserta ditulis ke HTML tanpa esc() (XSS).
+     - Sesi akun yang dinonaktifkan/dihapus masih berlaku sampai sesi berakhir.
+     - Ekspor CSV Yanfaskes belum menetralkan sel berawalan = + - @.
+     - Unggah berkas Yanfaskes memeriksa ekstensi, belum memeriksa isi file; berkas.php belum memberi header nosniff.
+     - config.php: DB_USER root tanpa password, database.sql/README/CSV bisa diunduh publik, belum ada HTTPS/.htaccess utama.
+
+  5. database.sql dari (3) memakai default tahun 2027 di rk_faskes & rk_penunjang; kode aplikasi memakai 2026
+     (TAHUN_DEFAULT). Sudah disamakan ke 2026.

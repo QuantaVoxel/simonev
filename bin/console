@@ -22,6 +22,8 @@ require $autoloadPath;
 use App\Core\Config;
 use App\Core\Database;
 use App\Services\PreflightService;
+use Database\Etl\LegacyMigrator;
+use Database\Etl\LegacyVerifier;
 use Database\MigrationRunner;
 use Database\SeederRunner;
 use Dotenv\Dotenv;
@@ -78,6 +80,8 @@ final class ConsoleApp
                 'migrate:reset' => $this->handleMigrateReset($options),
                 'migrate:fresh' => $this->handleMigrateFresh($options),
                 'db:seed' => $this->handleSeed($options),
+                'db:migrate-legacy' => $this->handleMigrateLegacy($options),
+                'db:verify-legacy' => $this->handleVerifyLegacy($options),
                 'make:admin' => $this->handleMakeAdmin($options),
                 default => $this->handleUnknownCommand($command),
             };
@@ -473,6 +477,304 @@ final class ConsoleApp
     }
 
     /** @param array<string, string|bool> $options */
+    private function handleMigrateLegacy(array $options): int
+    {
+        if (!empty($options['help'])) {
+            $this->printLegacyHelp();
+            return 0;
+        }
+
+        $params = $this->parseLegacyOptions($options);
+        $dryRun = !empty($options['dry-run']);
+        $truncateTarget = !empty($options['truncate-target']);
+        $skipVerify = !empty($options['skip-verify']);
+        $skipFileCheck = !empty($options['skip-file-check']);
+
+        $this->header($dryRun
+            ? 'Pratinjau ETL Migrasi Data Lama (--dry-run)'
+            : 'ETL Migrasi Data Lama Side-by-Side ke Skema v2');
+
+        $this->line(sprintf(' DB Sumber (Read-Only) : %s', $params['source']));
+        $this->line(sprintf(' DB Target (Skema v2)  : %s', $params['target']));
+        $this->line(sprintf(' Periode Cutover       : %04d-%02d', $params['year'], $params['month']));
+        $this->line(sprintf(' Folder Uploads        : %s', $params['uploads_dir']));
+        $this->line(sprintf(' Mode                  : %s', $dryRun ? 'DRY-RUN (tanpa menulis ke target)' : 'EKSEKUSI PENUH'));
+        $this->line('');
+
+        $migrator = new LegacyMigrator(
+            basePath: $this->basePath,
+            sourceDb: $params['source'],
+            targetDb: $params['target'],
+            cutoverYear: $params['year'],
+            cutoverMonth: $params['month'],
+            dryRun: $dryRun,
+            truncateTarget: $truncateTarget,
+            uploadsDir: $params['uploads_dir'],
+        );
+
+        $report = $migrator->migrate();
+
+        foreach ($report['warnings'] as $warning) {
+            $this->warn($warning);
+        }
+
+        $this->line(sprintf(
+            ' %-24s | %-10s | %-10s | %-8s | %-6s | %-6s | %s',
+            'Tabel',
+            'Sumber',
+            'Target',
+            'Orphan',
+            'Dedup',
+            'NullFK',
+            'Catatan'
+        ));
+        $this->line(' ' . str_repeat('-', 104));
+
+        foreach ($report['tables'] as $row) {
+            $this->line(sprintf(
+                ' %-24s | %-10d | %-10d | %-8d | %-6d | %-6d | %s',
+                $row['table'],
+                $row['source_rows'],
+                $row['migrated_rows'],
+                $row['skipped_orphans'],
+                $row['dedup_dropped'],
+                $row['nulled_refs'],
+                $row['note'] !== '' ? $row['note'] : '-'
+            ));
+        }
+
+        $this->line('');
+        if ($dryRun) {
+            if (is_array($report['dry_run_files'])) {
+                $this->renderFileCheckSummary($report['dry_run_files']);
+                $this->line('');
+            }
+            $this->info(sprintf(
+                'Pratinjau --dry-run selesai dalam %d ms. Tidak ada data yang ditulis ke "%s".',
+                $report['duration_ms'],
+                $params['target']
+            ));
+            return 0;
+        }
+
+        $this->success(sprintf(
+            'Transfer ETL selesai dalam %d ms tanpa error FK. Database sumber "%s" tetap utuh (read-only).',
+            $report['duration_ms'],
+            $params['source']
+        ));
+
+        if ($skipVerify) {
+            return 0;
+        }
+
+        $this->line('');
+        $verifier = new LegacyVerifier(
+            basePath: $this->basePath,
+            sourceDb: $params['source'],
+            targetDb: $params['target'],
+            cutoverYear: $params['year'],
+            cutoverMonth: $params['month'],
+            uploadsDir: $params['uploads_dir'],
+        );
+
+        $verification = $verifier->verify($skipFileCheck);
+        $this->renderVerificationReport($verification, $skipFileCheck);
+
+        return $verification['ok'] ? 0 : 1;
+    }
+
+    /** @param array<string, string|bool> $options */
+    private function handleVerifyLegacy(array $options): int
+    {
+        if (!empty($options['help'])) {
+            $this->printLegacyHelp();
+            return 0;
+        }
+
+        $params = $this->parseLegacyOptions($options);
+        $skipFileCheck = !empty($options['skip-file-check']);
+
+        $this->header('Audit Verifikasi Pasca-ETL (Row Count Parity & Berkas Fisik)');
+        $this->line(sprintf(' DB Sumber        : %s', $params['source']));
+        $this->line(sprintf(' DB Target        : %s', $params['target']));
+        $this->line(sprintf(' Periode Cutover  : %04d-%02d', $params['year'], $params['month']));
+        $this->line(sprintf(' Folder Uploads   : %s', $params['uploads_dir']));
+        $this->line('');
+
+        $verifier = new LegacyVerifier(
+            basePath: $this->basePath,
+            sourceDb: $params['source'],
+            targetDb: $params['target'],
+            cutoverYear: $params['year'],
+            cutoverMonth: $params['month'],
+            uploadsDir: $params['uploads_dir'],
+        );
+
+        $verification = $verifier->verify($skipFileCheck);
+        $this->renderVerificationReport($verification, $skipFileCheck);
+
+        return $verification['ok'] ? 0 : 1;
+    }
+
+    /**
+     * @param array<string, string|bool> $options
+     * @return array{source: string, target: string, year: int, month: int, uploads_dir: string}
+     */
+    private function parseLegacyOptions(array $options): array
+    {
+        $source = is_string($options['source'] ?? null) ? trim((string) $options['source']) : 'simonev_bpjs';
+        $target = is_string($options['target'] ?? null) ? trim((string) $options['target']) : 'simonev_bpjs_v2';
+
+        $year = (int) date('Y');
+        if (isset($options['year'])) {
+            if (!is_string($options['year']) || !ctype_digit($options['year'])) {
+                throw new InvalidArgumentException('Parameter --year harus berupa 4 digit angka (mis. --year=2026).');
+            }
+            $year = (int) $options['year'];
+        }
+
+        $month = (int) date('n');
+        if (isset($options['month'])) {
+            if (!is_string($options['month']) || !ctype_digit($options['month'])) {
+                throw new InvalidArgumentException('Parameter --month harus berupa angka 1..12 (mis. --month=12).');
+            }
+            $month = (int) $options['month'];
+        }
+
+        $uploadsDir = is_string($options['uploads-dir'] ?? null) && trim((string) $options['uploads-dir']) !== ''
+            ? trim((string) $options['uploads-dir'])
+            : ($this->basePath . '/storage/uploads');
+
+        return [
+            'source' => $source,
+            'target' => $target,
+            'year' => $year,
+            'month' => $month,
+            'uploads_dir' => $uploadsDir,
+        ];
+    }
+
+    /** @param array<string, mixed> $verification */
+    private function renderVerificationReport(array $verification, bool $skipFileCheck): void
+    {
+        $this->line($this->color('1. Audit Row Count Parity:', '36'));
+        $this->line(sprintf(
+            ' %-24s | %-10s | %-10s | %-10s | %-8s | %s',
+            'Tabel',
+            'SumberRaw',
+            'Harapan',
+            'Target',
+            'Status',
+            'Catatan'
+        ));
+        $this->line(' ' . str_repeat('-', 98));
+
+        foreach ($verification['row_parity'] as $item) {
+            $badge = $item['match']
+                ? $this->color('COCOK', '32')
+                : $this->color('BEDA ', '31');
+            $this->line(sprintf(
+                ' %-24s | %-10d | %-10d | %-10d | %s    | %s',
+                $item['table'],
+                $item['source_raw'],
+                $item['expected'],
+                $item['actual'],
+                $badge,
+                $item['note'] !== '' ? $item['note'] : '-'
+            ));
+        }
+
+        $this->line('');
+        $this->line($this->color('2. Audit Paritas Agregat Moneter:', '36'));
+        $this->line(sprintf(
+            ' %-40s | %-16s | %-16s | %-8s | %s',
+            'Agregat',
+            'Harapan (Sumber)',
+            'Aktual (Target)',
+            'Status',
+            'Catatan'
+        ));
+        $this->line(' ' . str_repeat('-', 104));
+
+        foreach ($verification['monetary_parity'] as $m) {
+            $badge = $m['match']
+                ? $this->color('COCOK', '32')
+                : $this->color('BEDA ', '31');
+            $this->line(sprintf(
+                ' %-40s | %-16s | %-16s | %s    | %s',
+                $m['label'],
+                $m['expected'],
+                $m['actual'],
+                $badge,
+                $m['note'] !== '' ? $m['note'] : '-'
+            ));
+        }
+
+        $this->line('');
+        $this->line($this->color('3. Pemeriksaan Berkas Fisik (storage/uploads/):', '36'));
+        $this->renderFileCheckSummary($verification['files']);
+        if ($skipFileCheck && !$verification['files']['ok']) {
+            $this->warn('Flag --skip-file-check aktif: berkas fisik yang hilang diabaikan pada status akhir.');
+        }
+
+        $this->line('');
+        if ($verification['ok']) {
+            $this->success('AUDIT VERIFIKASI PASCA-ETL LULUS 100%.');
+        } else {
+            $this->error('AUDIT VERIFIKASI PASCA-ETL MENEMUKAN KETIDAKCOCOKAN. Periksa rincian di atas.');
+        }
+    }
+
+    /** @param array<string, mixed> $files */
+    private function renderFileCheckSummary(array $files): void
+    {
+        $b = $files['berkas'];
+        $p = $files['penunjang_berkas'];
+        $this->line(sprintf(' Direktori : %s', $files['uploads_dir']));
+        $this->line(sprintf(
+            ' - rk_berkas            : Total %d | Ditemukan %d | Hilang %d',
+            $b['total'],
+            $b['found'],
+            $b['missing_count']
+        ));
+        $this->line(sprintf(
+            ' - rk_penunjang_berkas  : Total %d | Ditemukan %d | Hilang %d',
+            $p['total'],
+            $p['found'],
+            $p['missing_count']
+        ));
+
+        foreach (array_merge($b['missing'], $p['missing']) as $miss) {
+            $this->warn(sprintf(
+                '   Berkas tidak ditemukan: [ID #%d] %s -> %s',
+                $miss['id'],
+                $miss['file'],
+                $miss['expected_path']
+            ));
+        }
+    }
+
+    private function printLegacyHelp(): void
+    {
+        $this->header('Panduan Perintah ETL Migrasi Data Lama');
+        $this->line('Perintah:');
+        $this->line('  php bin/console db:migrate-legacy --source=simonev_bpjs --target=simonev_bpjs_v2 [opsi]');
+        $this->line('  php bin/console db:verify-legacy  --source=simonev_bpjs --target=simonev_bpjs_v2 [opsi]');
+        $this->line('');
+        $this->line('Opsi yang didukung:');
+        $this->line('  --source=NAMA_DB      Nama database sumber lama (default: simonev_bpjs)');
+        $this->line('  --target=NAMA_DB      Nama database target skema v2 (default: simonev_bpjs_v2)');
+        $this->line('  --year=YYYY           Tahun cutover untuk pkp_rekap_bu & rekap_pn (default: tahun ini)');
+        $this->line('  --month=MM            Bulan cutover 1..12 untuk pkp_rekap_bu & rekap_pn (default: bulan ini)');
+        $this->line('  --dry-run             Pratinjau ETL & cek berkas fisik tanpa menulis ke database target');
+        $this->line('  --truncate-target     Kosongkan 22 tabel domain target terlebih dahulu sebelum transfer');
+        $this->line('  --uploads-dir=PATH    Path folder uploads (default: storage/uploads)');
+        $this->line('  --skip-verify         Lewati audit verifikasi otomatis setelah db:migrate-legacy');
+        $this->line('  --skip-file-check     Jangan gagalkan verifikasi jika berkas fisik belum disalin');
+        $this->line('');
+    }
+
+    /** @param array<string, string|bool> $options */
     private function handleMakeAdmin(array $options): int
     {
         $this->header('Buat Akun Administrator Pertama');
@@ -711,12 +1013,16 @@ final class ConsoleApp
         $this->line('  migrate:reset [--force]           Batalkan seluruh migrasi dari terbaru hingga terlama');
         $this->line('  migrate:fresh [--seed] [--demo]   Hapus semua tabel lalu bangun ulang skema dari awal');
         $this->line('  db:seed [--class=CoreSeeder]      Isi data awal (CoreSeeder) atau data contoh (--demo)');
+        $this->line('  db:migrate-legacy [opsi]          ETL migrasi data DB lama side-by-side ke skema v2');
+        $this->line('  db:verify-legacy [opsi]           Audit Row Count Parity, agregat moneter & berkas fisik');
         $this->line('  make:admin                        Buat akun administrator pertama secara interaktif/argumen');
         $this->line('');
         $this->line('Contoh cepat untuk pemula:');
         $this->line('  composer setup                    (Preflight + Migrate + CoreSeeder dalam satu langkah)');
         $this->line('  php bin/console migrate:status    (Cek migrasi mana yang sudah/belum berjalan)');
         $this->line('  php bin/console make:admin --username=admin --nama="Admin Cabang" --password=PasswordKuat123');
+        $this->line('  php bin/console db:migrate-legacy --source=simonev_bpjs --target=simonev_bpjs_v2 --dry-run');
+        $this->line('  php bin/console db:verify-legacy --source=simonev_bpjs --target=simonev_bpjs_v2');
         $this->line('');
     }
 }

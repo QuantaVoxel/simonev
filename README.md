@@ -155,6 +155,8 @@ Seluruh utilitas database dan pengembangan tersedia lewat `php bin/console` dan 
 | `composer rollback` (`db:rollback`) | `php bin/console migrate:rollback` | Batalkan batch migrasi terakhir (mendukung `--steps=N`) |
 | `composer reset` | `php bin/console migrate:reset` | Batalkan seluruh migrasi dari terbaru hingga terlama |
 | `composer fresh` (`db:fresh`) | `php bin/console migrate:fresh --seed` | Hapus seluruh tabel lalu migrasi ulang + `CoreSeeder` |
+| `composer db:migrate-legacy` | `php bin/console db:migrate-legacy` | ETL migrasi data DB lama *side-by-side* ke skema v2 (`--dry-run` didukung) |
+| `composer db:verify-legacy` | `php bin/console db:verify-legacy` | Audit *Row Count Parity*, agregat moneter, dan berkas fisik pasca-ETL |
 | `composer make:admin` | `php bin/console make:admin` | Buat akun administrator pertama via terminal |
 | `composer serve` | `php -S 127.0.0.1:8000 -t public` | Jalankan server lokal PHP built-in |
 | `composer test` | `vendor/bin/phpunit` | Jalankan seluruh unit & integration test PHPUnit |
@@ -176,7 +178,7 @@ simonev-bpjs/
 │   └── Views/              # Template PHP (layouts/, partials/, auth/, portal/, users/, settings/, account/, errors/)
 ├── config/                 # Konfigurasi berbasis .env (app, database, divisions, security, upload)
 ├── routes/web.php          # Definisi seluruh rute HTTP & middleware
-├── database/               # MigrationRunner, SeederRunner, AutoMigrator, migrations/ (5 file, 23 tabel), seeders/
+├── database/               # MigrationRunner, SeederRunner, AutoMigrator, etl/, migrations/ (5 file, 23 tabel), seeders/
 ├── storage/                # logs/, uploads/{berkas,penunjang}, framework/, backups/ (terlindungi di luar public/)
 ├── bin/console             # Antarmuka CLI manajemen database & setup
 └── tests/                  # Suite pengujian PHPUnit
@@ -203,7 +205,41 @@ Ringkasan pengamanan bawaan:
 
 ---
 
-## 6. Pengujian Otomatis
+## 6. Migrasi Data Lama Side-by-Side (`simonev_bpjs` -> `simonev_bpjs_v2`) & Cutover
+
+Untuk memindahkan data operasional dari aplikasi prosedural lama (`simonev_bpjs`) ke skema v2 (`simonev_bpjs_v2`) tanpa mengubah atau merusak database lama (*read-only* di DB sumber, target **RPO = 0**, **RTO < 5 menit**):
+
+### Langkah 1: Backup & Salin Lampiran Fisik
+1. Hentikan penulisan pada aplikasi lama selama jendela migrasi, lalu buat cadangan SQL:
+   ```bash
+   mysqldump -h 127.0.0.1 -u root -p --single-transaction --routines --triggers simonev_bpjs > backup_simonev_bpjs_lama.sql
+   ```
+2. Salin seluruh berkas unggahan lama dari `yanfaskes/uploads/berkas/` dan `yanfaskes/uploads/penunjang/` ke `storage/uploads/berkas/` dan `storage/uploads/penunjang/`.
+
+### Langkah 2: Siapkan Skema Target Bersih (`simonev_bpjs_v2`)
+Buat database baru `simonev_bpjs_v2` (charset `utf8mb4_unicode_ci`), arahkan `DB_NAME=simonev_bpjs_v2` di `.env`, lalu bangun 23 tabel bersih (tanpa `DemoSeeder`):
+```bash
+php bin/console migrate
+```
+
+### Langkah 3: Pratinjau (`--dry-run`) & Eksekusi ETL
+1. Jalankan pratinjau tanpa menulis ke target untuk memeriksa transformasi, pembersihan *orphan*, deduplikasi BAR, dan berkas fisik:
+   ```bash
+   php bin/console db:migrate-legacy --source=simonev_bpjs --target=simonev_bpjs_v2 --year=2026 --month=12 --dry-run
+   ```
+2. Jalankan transfer penuh (otomatis menjalankan audit verifikasi di akhir proses):
+   ```bash
+   php bin/console db:migrate-legacy --source=simonev_bpjs --target=simonev_bpjs_v2 --year=2026 --month=12
+   ```
+   *(Jika mengulang uji ETL ke DB target yang sudah terisi, tambahkan `--truncate-target`. Untuk menjalankan audit ulang secara terpisah, gunakan `php bin/console db:verify-legacy --source=simonev_bpjs --target=simonev_bpjs_v2`.)*
+
+### Langkah 4: Cutover & Rencana Fallback (`RTO < 5 menit`, `RPO = 0`)
+- **Cutover**: Setelah `db:verify-legacy` lulus 100% (*Row Count Parity*, `SUM(nilai_tagihan)`, `SUM(selisih_kurang_lebih)`, dan berkas fisik `storage/uploads/`) serta *smoke test* login/modul berhasil, arahkan `.env` produksi ke `DB_NAME=simonev_bpjs_v2`. Pertahankan database `simonev_bpjs` lama dalam kondisi *read-only* selama 7–14 hari.
+- **Fallback**: Jika terjadi kendala kritis pasca-cutover, arahkan kembali aplikasi/konfigurasi DB ke `simonev_bpjs` lama (atau pulihkan dari `backup_simonev_bpjs_lama.sql`). Karena database lama tidak pernah dimodifikasi oleh proses ETL, pemulihan memakan waktu **< 5 menit (RTO)** dengan kehilangan data pra-cutover **nol (RPO = 0)**.
+
+---
+
+## 7. Pengujian Otomatis
 
 Jalankan seluruh suite pengujian PHPUnit dengan:
 
@@ -215,7 +251,7 @@ composer test
 
 ---
 
-## 7. Dokumentasi Proyek
+## 8. Dokumentasi Proyek
 
 | Dokumen | Isi & Kegunaan |
 | :--- | :--- |
@@ -227,7 +263,7 @@ composer test
 
 ---
 
-## 8. Troubleshooting Error Umum
+## 9. Troubleshooting Error Umum
 
 1. **`vendor/autoload.php` tidak ditemukan saat menjalankan `php bin/console`**
    - Jalankan `composer install` di folder proyek.

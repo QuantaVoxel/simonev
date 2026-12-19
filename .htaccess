@@ -1,0 +1,14 @@
+Options -Indexes
+
+# Blokir akses langsung ke folder sensitif & file konfigurasi/dokumentasi/SQL
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(app|bin|config|database|routes|storage|tests|vendor)(/|$) - [F,L]
+    RewriteRule ^(\.env.*|composer\.(json|lock)|.*\.sql|.*\.md|.*\.txt|.*\.csv)$ - [F,L]
+</IfModule>
+
+<FilesMatch "^\.env">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+</FilesMatch>

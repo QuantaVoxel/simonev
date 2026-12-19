@@ -1,0 +1,725 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+if (PHP_SAPI !== 'cli') {
+    fwrite(STDERR, "Skrip ini hanya boleh dijalankan melalui terminal (CLI).\n");
+    exit(1);
+}
+
+$basePath = dirname(__DIR__);
+$autoloadPath = $basePath . '/vendor/autoload.php';
+
+if (!is_file($autoloadPath)) {
+    fwrite(STDERR, "[GAGAL] Berkas vendor/autoload.php belum ditemukan.\n");
+    fwrite(STDERR, "Jalankan terlebih dahulu: composer install\n");
+    exit(1);
+}
+
+require $autoloadPath;
+
+use App\Core\Config;
+use App\Core\Database;
+use App\Services\PreflightService;
+use Database\MigrationRunner;
+use Database\SeederRunner;
+use Dotenv\Dotenv;
+
+foreach (getenv() as $envKey => $envVal) {
+    if (!array_key_exists($envKey, $_ENV)) {
+        $_ENV[$envKey] = $envVal;
+    }
+}
+
+if (is_file($basePath . '/.env')) {
+    Dotenv::createImmutable($basePath)->safeLoad();
+}
+
+Config::load($basePath . '/config');
+date_default_timezone_set((string) Config::get('app.timezone', 'Asia/Makassar'));
+
+final class ConsoleApp
+{
+    private bool $useColor;
+
+    public function __construct(
+        private readonly string $basePath,
+    ) {
+        $this->useColor = function_exists('stream_isatty') && @stream_isatty(STDOUT);
+    }
+
+    /** @param array<int, string> $argv */
+    public function run(array $argv): int
+    {
+        $args = array_slice($argv, 1);
+        $command = $args[0] ?? 'help';
+        $rawOptions = array_slice($args, 1);
+
+        if (in_array($command, ['help', '--help', '-h', 'list'], true)) {
+            $this->printHelp();
+            return 0;
+        }
+
+        if (!is_file($this->basePath . '/.env')) {
+            $this->warn('Berkas .env belum ditemukan. Menggunakan nilai bawaan .env.example / default.');
+            $this->line('Tip: Salin .env.example menjadi .env agar pengaturan database Anda tersimpan.');
+            $this->line('');
+        }
+
+        $options = $this->parseOptions($rawOptions);
+
+        try {
+            return match ($command) {
+                'preflight' => $this->handlePreflight(),
+                'migrate' => $this->handleMigrate($options),
+                'migrate:status' => $this->handleMigrateStatus(),
+                'migrate:rollback' => $this->handleMigrateRollback($options),
+                'migrate:reset' => $this->handleMigrateReset($options),
+                'migrate:fresh' => $this->handleMigrateFresh($options),
+                'db:seed' => $this->handleSeed($options),
+                'make:admin' => $this->handleMakeAdmin($options),
+                default => $this->handleUnknownCommand($command),
+            };
+        } catch (Throwable $e) {
+            $this->error($e->getMessage());
+            return 1;
+        }
+    }
+
+    private function handleUnknownCommand(string $command): int
+    {
+        $this->error(sprintf('Perintah "%s" tidak dikenali.', $command));
+        $this->line('');
+        $this->printHelp();
+        return 1;
+    }
+
+    private function handlePreflight(): int
+    {
+        $this->header('Pemeriksaan Kesiapan Lingkungan (Preflight Check)');
+
+        $service = new PreflightService($this->basePath);
+        $result = $service->run();
+
+        foreach ($result['checks'] as $item) {
+            $badge = match ($item['status']) {
+                'ok' => $this->color('[OK]   ', '32'),
+                'warn' => $this->color('[INFO] ', '33'),
+                default => $this->color('[GAGAL]', '31'),
+            };
+            $this->line(sprintf(' %s %-45s %s', $badge, $item['label'], $item['detail']));
+        }
+
+        $this->line('');
+        if ($result['ok']) {
+            $this->success('Semua prasyarat terpenuhi. Anda dapat melanjutkan ke "php bin/console migrate".');
+            return 0;
+        }
+
+        $this->error('Terdapat prasyarat yang gagal. Perbaiki item bertanda [GAGAL] di atas terlebih dahulu.');
+        return 1;
+    }
+
+    /** @param array<string, string|bool> $options */
+    private function handleMigrate(array $options): int
+    {
+        $this->header('Menjalankan Migrasi Database');
+        $runner = MigrationRunner::fromBasePath($this->basePath);
+
+        $this->line(sprintf(' Lingkungan : %s', $runner->environment()));
+        $this->line(sprintf(' Database   : %s', $runner->databaseName()));
+        $this->line('');
+
+        $result = $runner->migrate();
+
+        if ($result['database_created']) {
+            $this->success(sprintf(
+                'Database "%s" berhasil dibuat otomatis (charset utf8mb4, collation utf8mb4_unicode_ci).',
+                $runner->databaseName()
+            ));
+        }
+
+        foreach ($result['warnings'] as $warning) {
+            $this->warn($warning);
+        }
+
+        if ($result['executed'] === []) {
+            $this->info('Tidak ada migrasi baru yang perlu dijalankan. Skema database sudah mutakhir.');
+        } else {
+            foreach ($result['executed'] as $item) {
+                $this->line(sprintf(
+                    ' %s %s %s',
+                    $this->color('[OK]', '32'),
+                    $item['version'],
+                    $this->color(sprintf('(Batch #%d, %d ms)', $item['batch'], $item['execution_ms']), '90')
+                ));
+            }
+            $this->line('');
+            $this->success(sprintf(
+                '%d migrasi berhasil dijalankan pada Batch #%d.',
+                count($result['executed']),
+                (int) $result['batch']
+            ));
+        }
+
+        if (!empty($options['seed'])) {
+            $this->line('');
+            $this->runSeederWithOutput('CoreSeeder', !empty($options['force']), $options, ignoreIfMissing: true);
+        }
+
+        return 0;
+    }
+
+    private function handleMigrateStatus(): int
+    {
+        $this->header('Status Migrasi Database');
+        $runner = MigrationRunner::fromBasePath($this->basePath);
+
+        $this->line(sprintf(' Lingkungan : %s', $runner->environment()));
+        $this->line(sprintf(' Database   : %s', $runner->databaseName()));
+        $this->line('');
+
+        $status = $runner->status();
+
+        if (!$status['database_exists']) {
+            $this->warn(sprintf(
+                'Database "%s" belum ada. Jalankan "php bin/console migrate" pada APP_ENV=local untuk membuat otomatis.',
+                $runner->databaseName()
+            ));
+            $this->line('');
+        } elseif (!$status['migrations_table_exists']) {
+            $this->warn('Tabel pelacak "schema_migrations" belum terbentuk (belum pernah menjalankan migrate).');
+            $this->line('');
+        }
+
+        $items = $status['items'];
+        if ($items === []) {
+            $this->info('Belum ada berkas migrasi di folder database/migrations/.');
+            return 0;
+        }
+
+        $this->line(sprintf(
+            ' %-9s | %-5s | %-19s | %-8s | %s',
+            'Status',
+            'Batch',
+            'Waktu Eksekusi',
+            'Durasi',
+            'Berkas Migrasi'
+        ));
+        $this->line(' ' . str_repeat('-', 96));
+
+        $ranCount = 0;
+        $pendingCount = 0;
+        $mismatchCount = 0;
+
+        foreach ($items as $item) {
+            $isRan = $item['status'] === 'Ran';
+            if ($isRan) {
+                $ranCount++;
+            } else {
+                $pendingCount++;
+            }
+
+            $statusLabel = $isRan
+                ? $this->color(str_pad('Ran', 9), '32')
+                : $this->color(str_pad('Pending', 9), '33');
+
+            $batchStr = $item['batch'] !== null ? (string) $item['batch'] : '-';
+            $timeStr = $item['executed_at'] ?? '-';
+            $msStr = $item['execution_ms'] !== null ? ($item['execution_ms'] . ' ms') : '-';
+
+            $notes = [];
+            if ($item['checksum_mismatch']) {
+                $mismatchCount++;
+                $notes[] = $this->color('[Checksum berubah!]', '31');
+            }
+            if ($item['file_missing']) {
+                $notes[] = $this->color('[Berkas tidak ada di disk!]', '31');
+            }
+
+            $noteSuffix = $notes !== [] ? ' ' . implode(' ', $notes) : '';
+
+            $this->line(sprintf(
+                ' %s | %-5s | %-19s | %-8s | %s%s',
+                $statusLabel,
+                $batchStr,
+                $timeStr,
+                $msStr,
+                $item['version'],
+                $noteSuffix
+            ));
+        }
+
+        $this->line('');
+        $this->line(sprintf(
+            ' Ringkasan: Total %d migrasi | %d sudah jalan (Ran) | %d tertunda (Pending)',
+            count($items),
+            $ranCount,
+            $pendingCount
+        ));
+
+        if ($mismatchCount > 0) {
+            $this->warn(sprintf(
+                'Perhatian: %d berkas migrasi mengalami perubahan checksum setelah dijalankan.',
+                $mismatchCount
+            ));
+        }
+
+        return 0;
+    }
+
+    /** @param array<string, string|bool> $options */
+    private function handleMigrateRollback(array $options): int
+    {
+        $this->header('Rollback Migrasi Database');
+        $runner = MigrationRunner::fromBasePath($this->basePath);
+        $force = !empty($options['force']);
+
+        $steps = null;
+        $rawSteps = $options['steps'] ?? ($options['step'] ?? null);
+        if (is_string($rawSteps)) {
+            if (!ctype_digit($rawSteps) || (int) $rawSteps < 1) {
+                throw new InvalidArgumentException('Nilai --steps / --step harus berupa angka bulat positif (>= 1).');
+            }
+            $steps = (int) $rawSteps;
+        }
+
+        if ($runner->isProduction() && !$force) {
+            throw new RuntimeException(
+                'Operasi migrate:rollback DITOLAK di lingkungan produksi (APP_ENV=production). '
+                . 'Tambahkan flag --force apabila Anda benar-benar perlu membatalkan migrasi.'
+            );
+        }
+
+        $targets = $runner->previewRollback($steps);
+        if ($targets === []) {
+            $this->info('Tidak ada migrasi yang dapat di-rollback.');
+            return 0;
+        }
+
+        if ($runner->isProduction()) {
+            $this->warn('PERINGATAN PRODUKSI: Rollback dapat menghapus tabel/kolom beserta seluruh data di dalamnya!');
+            $this->line('Daftar migrasi yang akan dibatalkan (urutan eksekusi):');
+            foreach ($targets as $target) {
+                $this->line(sprintf('  - %s (Batch #%d)', $target['version'], $target['batch']));
+            }
+            $this->line('');
+
+            if (!$this->confirmYesNo('Apakah Anda yakin ingin melanjutkan rollback di PRODUKSI? [y/N]: ')) {
+                $this->info('Operasi rollback dibatalkan oleh pengguna.');
+                return 1;
+            }
+        }
+
+        if (empty($options['no-backup'])) {
+            $backupPath = $runner->createBackup('pre-rollback');
+            if ($backupPath !== null) {
+                $this->info('Backup pra-rollback disimpan ke: ' . $this->relativePath($backupPath));
+            } else {
+                $this->warn('Tip: mysqldump tidak tersedia atau dilewati; pastikan Anda memiliki cadangan database sebelum rollback.');
+            }
+        }
+
+        $result = $runner->rollback($steps, $force);
+        foreach ($result['rolled_back'] as $item) {
+            $this->line(sprintf(
+                ' %s %s %s',
+                $this->color('[ROLLED BACK]', '33'),
+                $item['version'],
+                $this->color(sprintf('(Batch #%d, %d ms)', $item['batch'], $item['execution_ms']), '90')
+            ));
+        }
+
+        $this->line('');
+        $this->success(sprintf('%d migrasi berhasil di-rollback.', count($result['rolled_back'])));
+        return 0;
+    }
+
+    /** @param array<string, string|bool> $options */
+    private function handleMigrateReset(array $options): int
+    {
+        $this->header('Reset Seluruh Migrasi Database');
+        $runner = MigrationRunner::fromBasePath($this->basePath);
+        $force = !empty($options['force']);
+
+        if ($runner->isProduction() && !$force) {
+            throw new RuntimeException(
+                'Operasi migrate:reset DITOLAK mutlak di lingkungan produksi (APP_ENV=production). '
+                . 'Gunakan --force serta konfirmasi ulang nama database jika dalam jendela pemeliharaan.'
+            );
+        }
+
+        $targets = $runner->previewReset();
+        if ($targets === []) {
+            $this->info('Tidak ada migrasi tercatat yang perlu di-reset.');
+            return 0;
+        }
+
+        if ($runner->isProduction()) {
+            $this->warn('PERINGATAN KERAS PRODUKSI: Seluruh migrasi akan dibatalkan (down) dan data berisiko hilang permanen!');
+            $this->line(sprintf('Total migrasi yang akan di-reset: %d', count($targets)));
+            if (!$this->confirmDatabaseName($runner->databaseName())) {
+                $this->error('Konfirmasi nama database tidak cocok. Operasi migrate:reset dibatalkan.');
+                return 1;
+            }
+        }
+
+        if (empty($options['no-backup'])) {
+            $backupPath = $runner->createBackup('pre-reset');
+            if ($backupPath !== null) {
+                $this->info('Backup pra-reset disimpan ke: ' . $this->relativePath($backupPath));
+            }
+        }
+
+        $result = $runner->reset($force);
+        foreach ($result['rolled_back'] as $item) {
+            $this->line(sprintf(
+                ' %s %s %s',
+                $this->color('[RESET]', '33'),
+                $item['version'],
+                $this->color(sprintf('(%d ms)', $item['execution_ms']), '90')
+            ));
+        }
+
+        $this->line('');
+        $this->success(sprintf('Reset selesai: %d migrasi dibatalkan.', count($result['rolled_back'])));
+        return 0;
+    }
+
+    /** @param array<string, string|bool> $options */
+    private function handleMigrateFresh(array $options): int
+    {
+        $this->header('Bangun Ulang Database (Migrate Fresh)');
+        $runner = MigrationRunner::fromBasePath($this->basePath);
+        $force = !empty($options['force']);
+
+        if ($runner->isProduction() && !$force) {
+            throw new RuntimeException(
+                'Operasi migrate:fresh DITOLAK mutlak di lingkungan produksi (APP_ENV=production) karena menghapus semua tabel. '
+                . 'Gunakan --force serta konfirmasi ulang nama database.'
+            );
+        }
+
+        if ($runner->isProduction()) {
+            $this->warn(sprintf(
+                'PERINGATAN KERAS PRODUKSI: SELURUH TABEL & DATA pada database "%s" akan DIHAPUS lalu dibangun ulang!',
+                $runner->databaseName()
+            ));
+            if (!$this->confirmDatabaseName($runner->databaseName())) {
+                $this->error('Konfirmasi nama database tidak cocok. Operasi migrate:fresh dibatalkan.');
+                return 1;
+            }
+        }
+
+        if (empty($options['no-backup'])) {
+            $backupPath = $runner->createBackup('pre-fresh');
+            if ($backupPath !== null) {
+                $this->info('Backup pra-fresh disimpan ke: ' . $this->relativePath($backupPath));
+            }
+        }
+
+        $result = $runner->fresh($force);
+
+        if ($result['dropped_tables'] !== []) {
+            $this->info(sprintf('Menghapus %d tabel/view lama...', count($result['dropped_tables'])));
+        }
+
+        foreach ($result['executed'] as $item) {
+            $this->line(sprintf(
+                ' %s %s %s',
+                $this->color('[OK]', '32'),
+                $item['version'],
+                $this->color(sprintf('(Batch #%d, %d ms)', $item['batch'], $item['execution_ms']), '90')
+            ));
+        }
+
+        $this->line('');
+        $this->success(sprintf(
+            'Database "%s" berhasil dibangun ulang (%d migrasi dijalankan).',
+            $runner->databaseName(),
+            count($result['executed'])
+        ));
+
+        if (!empty($options['seed'])) {
+            $this->line('');
+            $this->runSeederWithOutput('CoreSeeder', $force, $options, ignoreIfMissing: true);
+        }
+
+        if (!empty($options['demo'])) {
+            $this->line('');
+            $this->runSeederWithOutput('DemoSeeder', $force, $options, ignoreIfMissing: false);
+        }
+
+        return 0;
+    }
+
+    /** @param array<string, string|bool> $options */
+    private function handleSeed(array $options): int
+    {
+        $this->header('Menjalankan Database Seeder');
+
+        $class = 'CoreSeeder';
+        if (!empty($options['demo'])) {
+            $class = 'DemoSeeder';
+        } elseif (isset($options['class']) && is_string($options['class'])) {
+            $class = $options['class'];
+        }
+
+        $force = !empty($options['force']);
+        $this->runSeederWithOutput($class, $force, $options, ignoreIfMissing: false);
+
+        return 0;
+    }
+
+    /** @param array<string, string|bool> $options */
+    private function handleMakeAdmin(array $options): int
+    {
+        $this->header('Buat Akun Administrator Pertama');
+
+        $pdo = Database::connection();
+
+        // Pastikan tabel users sudah ada
+        $stmt = $pdo->prepare(
+            'SELECT COUNT(*) FROM information_schema.TABLES '
+            . 'WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :table'
+        );
+        $stmt->execute(['table' => 'users']);
+        if ((int) $stmt->fetchColumn() === 0) {
+            throw new RuntimeException(
+                'Tabel "users" belum tersedia di database. Jalankan "php bin/console migrate" terlebih dahulu.'
+            );
+        }
+
+        $username = is_string($options['username'] ?? null) ? trim((string) $options['username']) : '';
+        $nama = is_string($options['nama'] ?? ($options['name'] ?? null))
+            ? trim((string) ($options['nama'] ?? $options['name']))
+            : '';
+        $password = is_string($options['password'] ?? null) ? (string) $options['password'] : '';
+
+        if ($username === '') {
+            $username = $this->prompt('Masukkan username admin (3-40 karakter, huruf/angka/._-): ');
+        }
+
+        if (!preg_match('/^[a-zA-Z0-9_.-]{3,40}$/', $username)) {
+            throw new InvalidArgumentException(
+                'Username harus 3-40 karakter dan hanya boleh berisi huruf, angka, titik (.), garis bawah (_), atau tanda hubung (-).'
+            );
+        }
+
+        $checkStmt = $pdo->prepare('SELECT `id` FROM `users` WHERE `username` = :username LIMIT 1');
+        $checkStmt->execute(['username' => $username]);
+        if ($checkStmt->fetchColumn() !== false) {
+            throw new RuntimeException(sprintf('Username "%s" sudah terdaftar. Gunakan username lain.', $username));
+        }
+
+        if ($nama === '') {
+            $nama = $this->prompt('Masukkan nama lengkap admin: ');
+        }
+
+        $namaLen = mb_strlen($nama, 'UTF-8');
+        if ($namaLen < 2 || $namaLen > 100) {
+            throw new InvalidArgumentException('Nama lengkap admin harus antara 2 hingga 100 karakter.');
+        }
+
+        if ($password === '') {
+            $password = $this->promptHidden('Masukkan password admin (minimal 8 karakter): ');
+            $confirm = $this->promptHidden('Ulangi password admin: ');
+            if ($password !== $confirm) {
+                throw new InvalidArgumentException('Konfirmasi password tidak cocok. Akun gagal dibuat.');
+            }
+        }
+
+        if (strlen($password) < 8) {
+            throw new InvalidArgumentException('Password admin minimal 8 karakter demi keamanan akun.');
+        }
+
+        $hash = password_hash($password, PASSWORD_DEFAULT);
+
+        $insert = $pdo->prepare(
+            'INSERT INTO `users` (`username`, `nama`, `password_hash`, `divisi`, `aktif`) '
+            . 'VALUES (:username, :nama, :password_hash, :divisi, 1)'
+        );
+        $insert->execute([
+            'username' => $username,
+            'nama' => $nama,
+            'password_hash' => $hash,
+            'divisi' => 'admin',
+        ]);
+
+        $newId = (int) $pdo->lastInsertId();
+        $this->line('');
+        $this->success(sprintf(
+            'Akun admin berhasil dibuat! (ID: #%d, Username: %s, Nama: %s, Divisi: admin)',
+            $newId,
+            $username,
+            $nama
+        ));
+        $this->info('Sekarang Anda dapat masuk melalui halaman /login menggunakan username dan password tersebut.');
+
+        return 0;
+    }
+
+    /** @param array<string, string|bool> $options */
+    private function runSeederWithOutput(
+        string $class,
+        bool $force,
+        array $options,
+        bool $ignoreIfMissing = false,
+    ): void {
+        $seederRunner = SeederRunner::fromBasePath($this->basePath);
+
+        if ($ignoreIfMissing && !$seederRunner->hasSeeder($class)) {
+            $this->info(sprintf('Seeder "%s" belum tersedia di database/seeders/ (dilewati).', $class));
+            return;
+        }
+
+        $seedResult = $seederRunner->run($class, $force, [
+            'with_users' => !empty($options['with-users']),
+            'demo' => !empty($options['demo']),
+        ]);
+
+        $this->success(sprintf(
+            'Seeder %s selesai dijalankan (%d ms).',
+            $seedResult['short_name'],
+            $seedResult['execution_ms']
+        ));
+    }
+
+    /**
+     * @param array<int, string> $rawOptions
+     * @return array<string, string|bool>
+     */
+    private function parseOptions(array $rawOptions): array
+    {
+        $parsed = [];
+        foreach ($rawOptions as $arg) {
+            if (!str_starts_with($arg, '--')) {
+                continue;
+            }
+            $body = substr($arg, 2);
+            if ($body === '') {
+                continue;
+            }
+            if (str_contains($body, '=')) {
+                [$key, $val] = explode('=', $body, 2);
+                $parsed[$key] = $val;
+            } else {
+                $parsed[$body] = true;
+            }
+        }
+
+        return $parsed;
+    }
+
+    private function confirmYesNo(string $question): bool
+    {
+        $answer = strtolower(trim($this->prompt($question)));
+        return in_array($answer, ['y', 'yes', 'ya'], true);
+    }
+
+    private function confirmDatabaseName(string $expectedDbName): bool
+    {
+        $answer = trim($this->prompt(sprintf(
+            'Ketik ulang nama database "%s" untuk melanjutkan: ',
+            $expectedDbName
+        )));
+
+        return hash_equals($expectedDbName, $answer);
+    }
+
+    private function prompt(string $label): string
+    {
+        fwrite(STDOUT, $label);
+        $line = fgets(STDIN);
+        return $line === false ? '' : trim($line);
+    }
+
+    private function promptHidden(string $label): string
+    {
+        fwrite(STDOUT, $label);
+
+        $isTty = function_exists('stream_isatty') && @stream_isatty(STDIN);
+        if ($isTty && PHP_OS_FAMILY !== 'Windows' && function_exists('shell_exec')) {
+            @shell_exec('stty -echo');
+            $line = fgets(STDIN);
+            @shell_exec('stty echo');
+            fwrite(STDOUT, "\n");
+            return $line === false ? '' : rtrim($line, "\r\n");
+        }
+
+        $line = fgets(STDIN);
+        return $line === false ? '' : rtrim($line, "\r\n");
+    }
+
+    private function relativePath(string $path): string
+    {
+        $prefix = rtrim($this->basePath, '/') . '/';
+        return str_starts_with($path, $prefix) ? substr($path, strlen($prefix)) : $path;
+    }
+
+    private function header(string $title): void
+    {
+        $this->line('');
+        $this->line($this->color('=== SIMONEV BPJS — ' . $title . ' ===', '36;1'));
+    }
+
+    private function line(string $text): void
+    {
+        fwrite(STDOUT, $text . "\n");
+    }
+
+    private function info(string $text): void
+    {
+        $this->line($this->color('[INFO] ', '36') . $text);
+    }
+
+    private function success(string $text): void
+    {
+        $this->line($this->color('[SUKSES] ', '32') . $text);
+    }
+
+    private function warn(string $text): void
+    {
+        $this->line($this->color('[PERINGATAN] ', '33') . $text);
+    }
+
+    private function error(string $text): void
+    {
+        fwrite(STDERR, $this->color('[GAGAL] ', '31') . $text . "\n");
+    }
+
+    private function color(string $text, string $ansiCode): string
+    {
+        if (!$this->useColor) {
+            return $text;
+        }
+
+        return "\033[" . $ansiCode . 'm' . $text . "\033[0m";
+    }
+
+    private function printHelp(): void
+    {
+        $this->header('Panduan CLI Database & Aplikasi');
+        $this->line('Cara pakai: php bin/console <perintah> [opsi]');
+        $this->line('');
+        $this->line('Daftar perintah yang tersedia:');
+        $this->line('  preflight                         Periksa versi PHP, ekstensi, .env, storage/, dan koneksi DB');
+        $this->line('  migrate [--seed]                  Jalankan seluruh migrasi database yang tertunda');
+        $this->line('  migrate:status                    Tampilkan status migrasi (Ran / Pending), batch, & checksum');
+        $this->line('  migrate:rollback [--steps=N]      Batalkan batch terakhir atau N langkah terakhir');
+        $this->line('  migrate:reset [--force]           Batalkan seluruh migrasi dari terbaru hingga terlama');
+        $this->line('  migrate:fresh [--seed] [--demo]   Hapus semua tabel lalu bangun ulang skema dari awal');
+        $this->line('  db:seed [--class=CoreSeeder]      Isi data awal (CoreSeeder) atau data contoh (--demo)');
+        $this->line('  make:admin                        Buat akun administrator pertama secara interaktif/argumen');
+        $this->line('');
+        $this->line('Contoh cepat untuk pemula:');
+        $this->line('  composer setup                    (Preflight + Migrate + CoreSeeder dalam satu langkah)');
+        $this->line('  php bin/console migrate:status    (Cek migrasi mana yang sudah/belum berjalan)');
+        $this->line('  php bin/console make:admin --username=admin --nama="Admin Cabang" --password=PasswordKuat123');
+        $this->line('');
+    }
+}
+
+$console = new ConsoleApp($basePath);
+exit($console->run($argv));

@@ -1,0 +1,16 @@
+Options -Indexes -MultiViews
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # Jangan tulis ulang jika berkas atau direktori statis di public/ memang ada
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [L]
+</IfModule>
+
+# Blokir file tersembunyi & ekstensi berbahaya jika ada yang tersasar di public/
+<FilesMatch "^\.|\.(env|sql|md|txt|csv|log|ini|lock|json|bak)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+</FilesMatch>

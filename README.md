@@ -1,51 +1,245 @@
-SIMONEV BPJS - SISTEM GABUNGAN (PKP + Kepesertaan + Yanfaskes)
-Satu database, satu login, menu sesuai divisi.
+# SIMONEV BPJS Kesehatan — Cabang Makassar
 
-STRUKTUR
-  login.php        Halaman masuk tunggal: pilih divisi, isi username dan password
-  portal.php       Beranda admin (pintu ke semua modul)
-  pengguna.php     Kelola akun (khusus admin)      akun.php   Ganti password sendiri
-  pengaturan.php   Pengaturan (khusus admin): UMK, batas atas upah, tarif iuran, judul & penandatangan Excel BAR
-  inc/pengaturan.php  Pembaca/penyimpan pengaturan (tabel `pengaturan`; nilai bawaan ada di file ini)
-  setup.php        Membuat admin pertama (sekali saja)
-  config.php       Pengaturan database (satu-satunya yang perlu diubah)
-  pkp/             SiBlast: pesan dan penagihan peserta (WA-Blast)
-  kepesertaan/     Rekonsiliasi PDTT, master badan usaha, cetak Excel
-  yanfaskes/       Rekredensialing FKTP/FKRTL, checklist, import/export CSV
-  database.sql     Semua tabel (aman diimpor ulang)
-  database/        Data contoh (dummy) untuk demo
+Sistem Informasi Monitoring dan Evaluasi terpadu untuk tiga divisi operasional **BPJS Kesehatan Kantor Cabang Makassar** dalam satu aplikasi **PHP >= 8.1 MVC Kustom + Composer (PSR-4)** dengan lapisan database tunggal **PDO MySQL/MariaDB**.
 
-HAK AKSES
-  admin         semua modul + kelola pengguna
-  pkp           hanya pkp/
-  kepesertaan   hanya kepesertaan/
-  yanfaskes     hanya yanfaskes/
-  Akun divisi lain yang membuka alamat modul ini ditolak (403). Admin masuk lewat pilihan "Admin".
+- **Administrasi & Inti Sistem**: Setup admin awal (`/setup`), autentikasi tunggal lintas divisi (`/login`, `POST /logout`), Portal Admin (`/portal`), Kelola Pengguna RBAC (`/pengguna`), Pengaturan Iuran & BAR (`/pengaturan`), dan Ganti Password Pribadi (`/akun`).
+- **PKP (SiBlast)**: Penagihan peserta menunggak (`SiBlast-WE`, `AutoDebit`, `REHAB`), pengiriman WA/Email, Menu LUNAS, serta rekap PPU BU (`pkp_rekap_bu`) dan PPU PN (`rekap_pn`).
+- **Kepesertaan (PDTT)**: Master Badan Usaha & Sub Unit, rekonsiliasi PDTT (VLOOKUP Excel multi-bulan), dan cetak Excel Berita Acara Rekonsiliasi (BAR) via `PhpSpreadsheet`.
+- **Yanfaskes (Rekredensialing)**: Monitoring berkas & checklist FKTP, FKRTL (Bagian A–E + profil tim), dan Faskes Penunjang (Apotek, Lab, Optik), unggah berkas aman, serta import/export CSV & ZIP.
 
-CARA MEMASANG (XAMPP)
- 1. Ekstrak folder simonev-bpjs ke C:\xampp\htdocs\  (hasil: C:\xampp\htdocs\simonev-bpjs\login.php)
- 2. XAMPP Control Panel: jalankan Apache dan MySQL.
- 3. http://localhost/phpmyadmin -> Import -> pilih database.sql -> Go.
- 4. Buka config.php: cek DB_USER / DB_PASS; isi SETUP_KEY dengan kode rahasia (min. 8 karakter).
- 5. Buka http://localhost/simonev-bpjs/setup.php -> buat admin -> KOSONGKAN lagi SETUP_KEY di config.php.
- 6. Masuk di http://localhost/simonev-bpjs/ dengan pilihan "Admin", lalu menu Pengguna -> buat satu akun per divisi.
- 7. (Opsional, untuk demo) Import database/data_contoh_fkrtl.sql di phpMyAdmin pada database simonev_bpjs,
-    lalu Yanfaskes -> Import -> contoh_data_dummy.csv.
- Tidak ada akun bawaan. Semua akun dibuat sendiri, jadi tidak ada password default yang bisa ditebak.
+> **Keamanan Akun**: Aplikasi ini **tidak menyediakan akun atau password bawaan (*hardcoded*)**. Akun administrator pertama dibuat sendiri melalui halaman `/setup` (dengan `SETUP_KEY`) atau perintah CLI `composer make:admin`.
 
-YANG BERUBAH DARI TIGA PROJECT ASLI
- - Login: tiga sistem login diganti satu tabel users (password di-hash, kunci akun 10 menit setelah 5 kali salah).
- - Database: simonev_siblast, db_kepesertaan, dan monitor/db_simontor menjadi satu database simonev_bpjs.
- - Kepesertaan: login lama (password teks biasa, kueri rentan injeksi) dihapus; hapus data badan usaha
-   kini lewat POST + token CSRF (dulu lewat tautan GET); semua formulir POST diperiksa token CSRF.
- - Yanfaskes: file *_lama.php, login mandiri, dan SQL login dibuang (digantikan login bersama).
- - PKP: login di api.php dibuang; endpoint hanya melayani divisi PKP dan admin.
+---
 
-CATATAN
- - Kueri lain di modul Kepesertaan masih memakai mysqli + real_escape_string/intval (aman untuk penggunaan biasa,
-   tetapi belum prepared statement). Modul PKP dan Yanfaskes sudah memakai prepared statement.
- - database.sql mengisi tabel officers (nama PIC dan angka iuran) dari project SiBlast asli. Ganti dengan data dummy
-   bila dipakai untuk laporan kampus.
- - Pakai HTTPS di hosting. Jangan unggah data peserta/faskes asli ke laptop atau hosting pribadi tanpa izin pembimbing.
+## Status Migrasi Saat Ini
 
-  Lihat CATATAN-PENGGABUNGAN.txt untuk riwayat penggabungan versi (3) ke versi _1.
+| Area | Status | Keterangan |
+| :--- | :---: | :--- |
+| **Fondasi Core MVC, Composer PSR-4 & Keamanan** | Selesai | Front Controller `public/index.php`, Router, Middleware (`auth`, `session_validator`, `role`, `csrf`, `guest`, `setup_guard`, `security_headers`), PDO 100%, `.htaccess` berlapis. |
+| **Database: 23 Tabel, Auto Migrasi, Seeder & Rollback** | Selesai | 5 file migrasi (`schema_migrations` + 22 tabel domain), `CoreSeeder`, `DemoSeeder`, CLI `bin/console`, advisory lock `GET_LOCK`, dan auto-migrasi khusus `APP_ENV=local`. |
+| **Design System BPJS & App Shell Offline** | Selesai | `layouts/app.php` & `layouts/auth.php`, `public/assets/css/app.css` (`.smv-*`, WCAG 2.1 AA), `public/assets/js/app.js` (`SMV.toast`, `SMV.confirm`), Bootstrap 5.3.3 & Font Awesome 6 lokal. |
+| **Auth, Setup, Portal Admin, Pengguna, Pengaturan & Akun** | Selesai | Terverifikasi melalui 23 test PHPUnit (281 assertions) dan uji jalan MySQL/HTTP. |
+| **Modul PKP, Kepesertaan & Yanfaskes** | Tahap Lanjutan | Rute `/pkp`, `/kepesertaan`, `/yanfaskes` saat ini menampilkan halaman beranda placeholder terproteksi RBAC; implementasi penuh mengikuti backlog fase lanjutan. Kode lama prosedural tersimpan aman pada git tag `legacy-baseline`. |
+
+---
+
+## 1. Prasyarat Sistem
+
+Pastikan perangkat Anda sudah memasang:
+
+1. **PHP >= 8.1** (kompatibel PHP 8.1, 8.2, 8.3+) dengan ekstensi aktif di `php.ini`:
+   - `pdo` dan `pdo_mysql`
+   - `mbstring`
+   - `fileinfo`
+   - `zip`
+   - `json`
+   - `xml` dan `gd` *(dibutuhkan `phpoffice/phpspreadsheet` untuk fitur ekspor Excel)*
+2. **Composer** (pengelola paket PHP).
+3. **MySQL 8.0+ atau MariaDB 10.4+** (dapat memakai **Laragon**, **XAMPP**, atau MySQL standalone).
+
+---
+
+## 2. Panduan Instalasi Cepat (Ramah Pemula — Windows Laragon / XAMPP)
+
+Ikuti 5 langkah berikut secara berurutan tanpa perlu mengedit kode PHP inti:
+
+### Langkah 1: Siapkan Folder Proyek & Layanan Database
+
+- **Laragon (Direkomendasikan di Windows)**:
+  1. Salin/klon folder proyek ke `C:\laragon\www\simonev-bpjs`.
+  2. Buka Laragon lalu klik **Start All** (Apache & MySQL aktif).
+- **XAMPP (Windows)**:
+  1. Salin/klon folder proyek ke `C:\xampp\htdocs\simonev-bpjs`.
+  2. Buka **XAMPP Control Panel** lalu klik **Start** pada **Apache** dan **MySQL**.
+
+> **Catatan Pembuatan Database**: Pada mode lokal (`APP_ENV=local`), perintah `composer setup` / `composer migrate` akan **membuat database `simonev_bpjs` secara otomatis** bila user database (misalnya `root`) memiliki hak `CREATE`. Jika memakai user terbatas, buat database kosong `simonev_bpjs` (charset `utf8mb4_unicode_ci`) terlebih dahulu lewat phpMyAdmin/HeidiSQL.
+
+### Langkah 2: Pasang Dependensi Composer
+
+Buka terminal (Command Prompt / PowerShell / Terminal Laragon) di folder proyek, lalu jalankan:
+
+```bash
+composer install
+```
+
+### Langkah 3: Salin & Sesuaikan File `.env`
+
+Salin `.env.example` menjadi `.env`:
+
+- **Windows (Command Prompt)**:
+  ```cmd
+  copy .env.example .env
+  ```
+- **PowerShell / Git Bash / Linux / macOS**:
+  ```bash
+  cp .env.example .env
+  ```
+
+Buka `.env` dan sesuaikan pengaturan lokal Anda:
+
+```ini
+APP_NAME="SIMONEV BPJS"
+APP_ENV=local
+APP_DEBUG=true
+APP_URL=http://127.0.0.1:8000
+APP_TIMEZONE=Asia/Makassar
+AUTO_MIGRATE=true
+
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_NAME=simonev_bpjs
+DB_USER=root
+DB_PASS=
+
+# Isi minimal 8 karakter untuk mengaktifkan wizard /setup
+SETUP_KEY=ganti-kunci-setup-min-8-karakter
+```
+
+> Untuk XAMPP/Laragon standar, `DB_USER=root` dan `DB_PASS=` kosong sudah sesuai. Jika menjalankan lewat Virtual Host Apache (bukan `composer serve`), ubah `APP_URL` mengikuti alamat browser Anda (mis. `http://simonev-bpjs.test` atau `http://localhost/simonev-bpjs/public`).
+
+### Langkah 4: Jalankan Preflight, Migrasi & Seeder Inti
+
+Jalankan satu perintah ringkas berikut untuk mengecek prasyarat, membangun 23 tabel, dan mengisi data referensi inti (`CoreSeeder`):
+
+```bash
+composer setup
+```
+
+*(Setara dengan menjalankan `composer preflight`, `composer migrate`, dan `composer seed` secara berurutan.)*
+
+Opsional — jika ingin mengisi **data contoh (dummy fiktif)** untuk demo atau pengujian lokal:
+
+```bash
+composer seed:demo
+```
+
+### Langkah 5: Jalankan Server & Buat Akun Administrator Pertama
+
+Jalankan server pengembangan lokal:
+
+```bash
+composer serve
+```
+
+Aplikasi aktif di **`http://127.0.0.1:8000`**.
+
+> **Opsi Apache (Laragon / XAMPP)**: Arahkan **DocumentRoot** Virtual Host ke folder **`public/`** (bukan folder root proyek) agar `app/`, `config/`, `database/`, `storage/`, dan `.env` terlindungi dari akses publik.
+
+Buat akun administrator pertama melalui salah satu cara berikut:
+
+1. **Lewat Browser (`/setup`)**:
+   - Buka **`http://127.0.0.1:8000/setup`**.
+   - Periksa status *Preflight Check*, masukkan `SETUP_KEY` yang sesuai dengan `.env`, lalu isi username, nama lengkap, dan password (minimal 8 karakter).
+   - Setelah berhasil, halaman `/setup` otomatis terkunci (`403 Forbidden`). Kosongkan kembali `SETUP_KEY=` di `.env` sebagai pengamanan tambahan.
+2. **Lewat Terminal (CLI)**:
+   ```bash
+   composer make:admin
+   ```
+
+Setelah itu masuk melalui **`/login`** sebagai **Admin** untuk mengelola pengguna dan pengaturan aplikasi.
+
+---
+
+## 3. Daftar Perintah CLI & Skrip Composer
+
+Seluruh utilitas database dan pengembangan tersedia lewat `php bin/console` dan alias Composer:
+
+| Perintah Composer | Perintah Langsung `bin/console` | Kegunaan |
+| :--- | :--- | :--- |
+| `composer setup` | `preflight` + `migrate` + `db:seed` | Setup awal lengkap dalam 1 perintah |
+| `composer preflight` | `php bin/console preflight` | Cek versi PHP, ekstensi, `.env`, folder `storage/`, & koneksi DB |
+| `composer migrate` (`db:migrate`) | `php bin/console migrate` | Jalankan seluruh migrasi database yang tertunda |
+| `composer db:status` | `php bin/console migrate:status` | Lihat status migrasi (`Ran`/`Pending`), batch, & checksum |
+| `composer seed` (`db:seed`) | `php bin/console db:seed` | Jalankan `CoreSeeder` (referensi wajib, idempoten) |
+| `composer seed:demo` (`db:seed-demo`) | `php bin/console db:seed --demo` | Jalankan `DemoSeeder` (data contoh fiktif, diblokir di produksi) |
+| `composer rollback` (`db:rollback`) | `php bin/console migrate:rollback` | Batalkan batch migrasi terakhir (mendukung `--steps=N`) |
+| `composer reset` | `php bin/console migrate:reset` | Batalkan seluruh migrasi dari terbaru hingga terlama |
+| `composer fresh` (`db:fresh`) | `php bin/console migrate:fresh --seed` | Hapus seluruh tabel lalu migrasi ulang + `CoreSeeder` |
+| `composer make:admin` | `php bin/console make:admin` | Buat akun administrator pertama via terminal |
+| `composer serve` | `php -S 127.0.0.1:8000 -t public` | Jalankan server lokal PHP built-in |
+| `composer test` | `vendor/bin/phpunit` | Jalankan seluruh unit & integration test PHPUnit |
+
+---
+
+## 4. Struktur Direktori Proyek
+
+```text
+simonev-bpjs/
+├── public/                 # Satu-satunya DocumentRoot publik (index.php, .htaccess, assets/)
+├── app/
+│   ├── Core/               # Fondasi MVC (Application, Router, Request, Response, Database, View, Session, Csrf, Flash)
+│   ├── Enums/              # Enum PHP 8.1+ (Divisi)
+│   ├── Middleware/         # Auth, SessionValidator, Role, Csrf, Guest, SetupGuard, SecurityHeaders
+│   ├── Controllers/        # Controller inti & subfolder modul (Admin, Pkp, Kepesertaan, Yanfaskes)
+│   ├── Models/             # Model akses data 100% PDO prepared statement
+│   ├── Services/           # Logika bisnis (AuthService, PreflightService, dst.)
+│   └── Views/              # Template PHP (layouts/, partials/, auth/, portal/, users/, settings/, account/, errors/)
+├── config/                 # Konfigurasi berbasis .env (app, database, divisions, security, upload)
+├── routes/web.php          # Definisi seluruh rute HTTP & middleware
+├── database/               # MigrationRunner, SeederRunner, AutoMigrator, migrations/ (5 file, 23 tabel), seeders/
+├── storage/                # logs/, uploads/{berkas,penunjang}, framework/, backups/ (terlindungi di luar public/)
+├── bin/console             # Antarmuka CLI manajemen database & setup
+└── tests/                  # Suite pengujian PHPUnit
+```
+
+---
+
+## 5. Rute Aktif, Hak Akses (RBAC) & Keamanan
+
+| Divisi | Rute Utama | Keterangan |
+| :--- | :--- | :--- |
+| `admin` | `/portal` (alias `/admin/portal`), `/pengguna` (`/admin/pengguna`), `/pengaturan` (`/admin/pengaturan`), `/pkp`, `/kepesertaan`, `/yanfaskes` | Akses penuh lintas divisi |
+| `pkp` | `/pkp` | Khusus modul PKP (SiBlast) |
+| `kepesertaan` | `/kepesertaan` | Khusus modul Kepesertaan (PDTT) |
+| `yanfaskes` | `/yanfaskes` | Khusus modul Yanfaskes (Rekredensialing) |
+| Semua terautentikasi | `/akun`, `POST /logout` | Ganti password pribadi & keluar aman |
+| Publik / Sistem | `/`, `/login`, `/setup`, `/health` | Pengalih awal, login, setup pertama, dan health check JSON |
+
+Ringkasan pengamanan bawaan:
+- **Validasi Sesi Real-Time (`SessionValidatorMiddleware`)**: Jika admin menonaktifkan atau menghapus akun yang sedang login, sesi akun tersebut langsung terputus pada permintaan berikutnya.
+- **Proteksi Brute-Force**: 5 kali gagal password berturut-turut mengunci akun selama 10 menit (otomatis terbuka saat admin mereset password).
+- **CSRF & Security Headers**: Seluruh permintaan pengubah data (`POST`/`PUT`/`DELETE`, termasuk `POST /logout`) wajib menyertakan token CSRF; setiap respon dilengkapi `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, dan `Referrer-Policy`.
+- **Isolasi File Sensitif**: `.htaccess` di root, `public/`, dan `storage/` memblokir akses langsung ke `.env`, `database/`, `storage/`, `vendor/`, `*.sql`, `*.md`, dan `*.csv`.
+
+---
+
+## 6. Pengujian Otomatis
+
+Jalankan seluruh suite pengujian PHPUnit dengan:
+
+```bash
+composer test
+```
+
+> Pengujian migrasi dan seeder secara otomatis menggunakan database pengujian terpisah **`simonev_bpjs_test`** agar data pengembangan di `simonev_bpjs` tetap aman. Pastikan layanan MySQL/MariaDB aktif sebelum menjalankan `composer test`.
+
+---
+
+## 7. Dokumentasi Proyek
+
+| Dokumen | Isi & Kegunaan |
+| :--- | :--- |
+| [`PRD.md`](PRD.md) | Spesifikasi kebutuhan produk, audit sistem lama, matriks RBAC, ruang lingkup v1 vs Fase 2, dan kriteria penerimaan (`AC-*`). |
+| [`DATABASE-SCHEME.md`](DATABASE-SCHEME.md) | ERD & spesifikasi 23 tabel target, desain migrasi/seeder/rollback, serta rencana ETL migrasi data lama *side-by-side*. |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Blueprint PHP MVC kustom, daftar paket Composer, mitigasi keamanan (`SEC-01` s.d. `SEC-07`), dan panduan setup Windows. |
+| [`DESIGN.md`](DESIGN.md) | Design System BPJS terpadu (WCAG 2.1 AA), katalog komponen `.smv-*`, wireframe layar, dan standar View/JS anti-XSS. |
+| [`AGENTS.md`](AGENTS.md) | Panduan kerja, arsitektur aktual, konvensi kode, dan pagar pengaman untuk kontributor & AI coding agents. |
+
+---
+
+## 8. Troubleshooting Error Umum
+
+1. **`vendor/autoload.php` tidak ditemukan saat menjalankan `php bin/console`**
+   - Jalankan `composer install` di folder proyek.
+2. **Error `could not find driver` atau ekstensi (`pdo_mysql`, `zip`, `fileinfo`) belum aktif**
+   - Buka `php.ini` (Laragon: *Menu -> PHP -> php.ini*; XAMPP: *Config -> PHP (php.ini)*), hapus tanda `;` di depan `extension=pdo_mysql`, `extension=mbstring`, `extension=fileinfo`, `extension=zip`, `extension=gd`, simpan, lalu restart Apache/terminal.
+3. **Error `SQLSTATE[HY000] [2002]` atau `[1045] Access denied`**
+   - Pastikan layanan **MySQL/MariaDB** sudah menyala dan cek `DB_HOST`, `DB_PORT`, `DB_USER`, serta `DB_PASS` di `.env`.
+4. **Error `SQLSTATE[HY000] [1049] Unknown database 'simonev_bpjs'`**
+   - Buat database `simonev_bpjs` (charset `utf8mb4_unicode_ci`) di phpMyAdmin/HeidiSQL, lalu ulangi `composer setup`.
+5. **Port `8000` sudah digunakan saat `composer serve`**
+   - Jalankan pada port lain: `php -S 127.0.0.1:8080 -t public` dan sesuaikan `APP_URL=http://127.0.0.1:8080` di `.env`.
+6. **Halaman `404 Not Found` di Apache/XAMPP**
+   - Pastikan `DocumentRoot` Virtual Host menunjuk ke `.../simonev-bpjs/public`, `AllowOverride All` aktif, dan modul `mod_rewrite` menyala.
+7. **Halaman `/setup` mengembalikan `403 Forbidden`**
+   - Normal terjadi jika sudah ada minimal 1 akun di tabel `users` atau `SETUP_KEY` di `.env` kurang dari 8 karakter. Langsung masuk via `/login`, atau pada lingkungan lokal jalankan `composer fresh` diikuti `composer make:admin`.

@@ -1,0 +1,60 @@
+{
+    "name": "bpjs-makassar/simonev-bpjs",
+    "description": "SIMONEV BPJS Kesehatan Cabang Makassar - PHP >= 8.1 Custom MVC",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.1",
+        "ext-pdo": "*",
+        "ext-pdo_mysql": "*",
+        "ext-mbstring": "*",
+        "ext-fileinfo": "*",
+        "ext-zip": "*",
+        "ext-json": "*",
+        "vlucas/phpdotenv": "^5.6",
+        "phpoffice/phpspreadsheet": "^2.1",
+        "monolog/monolog": "^3.6"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^10.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/",
+            "Database\\Seeders\\": "database/seeders/",
+            "Database\\": "database/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "setup": [
+            "@php bin/console preflight",
+            "@php bin/console migrate",
+            "@php bin/console db:seed"
+        ],
+        "preflight": "@php bin/console preflight",
+        "migrate": "@php bin/console migrate",
+        "rollback": "@php bin/console migrate:rollback",
+        "reset": "@php bin/console migrate:reset",
+        "fresh": "@php bin/console migrate:fresh --seed",
+        "seed": "@php bin/console db:seed",
+        "seed:demo": "@php bin/console db:seed --demo",
+        "db:migrate": "@php bin/console migrate",
+        "db:status": "@php bin/console migrate:status",
+        "db:seed": "@php bin/console db:seed",
+        "db:seed-demo": "@php bin/console db:seed --demo",
+        "db:rollback": "@php bin/console migrate:rollback",
+        "db:fresh": "@php bin/console migrate:fresh --seed",
+        "make:admin": "@php bin/console make:admin",
+        "serve": "@php -S 127.0.0.1:8000 -t public",
+        "test": "@php vendor/bin/phpunit"
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "sort-packages": true
+    }
+}

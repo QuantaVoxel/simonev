@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "public/assets/css/app.css"
+        ],
+        "createdAt": "2026-12-19T14:11:17.239Z",
+        "reason": "DESIGN.md 4.8: intentional 4px top accent bar on .smv-mod-card predating this session"
+      }
+    ]
+  }
+}

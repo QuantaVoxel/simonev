@@ -8,6 +8,7 @@ use App\Core\Controller;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Url;
 use App\Core\View;
 use App\Services\YanfaskesImportService;
 use App\Services\YanfaskesService;
@@ -82,6 +83,29 @@ final class ImportController extends Controller
             ['jenis' => $jenis]
         );
 
+        $daftarJenis = is_array($report) && ($report['mode'] ?? '') === 'FKRTL' ? 'FKRTL' : $jenis;
+        $esc = static fn (string $v): string => htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $pageActions = '<a href="' . $esc(Url::to('/yanfaskes/daftar?jenis=' . rawurlencode($daftarJenis) . '&tahun=' . $tahun)) . '" class="smv-btn smv-btn-outline smv-btn-sm">'
+            . '<i class="fa-solid fa-table-list" aria-hidden="true"></i>'
+            . '<span>Lihat Daftar ' . $esc($daftarJenis) . '</span>'
+            . '</a>'
+            . '<a href="' . $esc(Url::to('/yanfaskes/export?pilih=1&tahun=' . $tahun)) . '" class="smv-btn smv-btn-ghost smv-btn-sm">'
+            . '<i class="fa-solid fa-file-export" aria-hidden="true"></i>'
+            . '<span>Pusat Export</span>'
+            . '</a>';
+
+        $extraScripts = '<script>(function(){'
+            . 'var form=document.getElementById("formImportCsv");'
+            . 'if(!form){return;}'
+            . 'form.addEventListener("submit",function(){'
+            . 'var file=document.getElementById("csvFile");'
+            . 'var btn=document.getElementById("btnImportCsv");'
+            . 'if(file&&file.files&&file.files.length>0&&btn&&window.SMV&&typeof window.SMV.setLoading==="function"){'
+            . 'window.SMV.setLoading(btn,true,"Mengimpor CSV...");'
+            . '}'
+            . '});'
+            . '})();</script>';
+
         return $this->view('yanfaskes/import', [
             'pageTitle' => 'Import Data CSV (' . $tahun . ')',
             'pageSubtitle' => 'Unggah berkas CSV hasil ekspor Excel sheet FKTP (104/105 kolom) atau sheet FKRTL.',
@@ -89,6 +113,8 @@ final class ImportController extends Controller
                 'Yanfaskes' => '/yanfaskes',
                 'Import CSV' => null,
             ],
+            'pageActions' => $pageActions,
+            'extraScripts' => $extraScripts,
             'activeDivisi' => 'yanfaskes',
             'currentPath' => '/yanfaskes/import',
             'currentQuery' => [],

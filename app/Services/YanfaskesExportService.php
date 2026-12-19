@@ -168,10 +168,9 @@ final class YanfaskesExportService
             ];
         }
 
-        $targetJenis = $norm === 'FKTP' || $norm === '' ? 'FKTP' : 'FKTP';
         return [
-            'binary' => $this->buildFktpCsv($tahun, $kab, $targetJenis),
-            'filename' => 'Rekredensialing_' . $targetJenis . '_export_' . $stamp . '.csv',
+            'binary' => $this->buildFktpCsv($tahun, $kab, 'FKTP'),
+            'filename' => 'Rekredensialing_FKTP_export_' . $stamp . '.csv',
             'mime' => 'text/csv; charset=utf-8',
         ];
     }
@@ -417,7 +416,11 @@ final class YanfaskesExportService
             $skorRaw = $pr['skor_kepatuhan'] ?? null;
             $skor = '';
             if ($skorRaw !== null && $skorRaw !== '') {
-                $skor = str_replace('.', ',', rtrim(rtrim((string) $skorRaw, '0'), '.'));
+                $skorStr = trim((string) $skorRaw);
+                if (str_contains($skorStr, '.')) {
+                    $skorStr = rtrim(rtrim($skorStr, '0'), '.');
+                }
+                $skor = str_replace('.', ',', $skorStr);
             }
 
             $row = [

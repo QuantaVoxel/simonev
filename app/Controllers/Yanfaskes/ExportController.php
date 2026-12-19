@@ -8,6 +8,7 @@ use App\Core\Controller;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Url;
 use App\Core\View;
 use App\Services\YanfaskesExportService;
 use App\Services\YanfaskesService;
@@ -62,6 +63,7 @@ final class ExportController extends Controller
                     'Yanfaskes' => '/yanfaskes',
                     'Pusat Export CSV/ZIP' => null,
                 ],
+                'pageActions' => $this->buildKabFilterActions($tahun, $kab, $data['kabs']),
                 'activeDivisi' => 'yanfaskes',
                 'currentPath' => '/yanfaskes/export',
                 'currentQuery' => ['pilih' => '1'],
@@ -82,5 +84,37 @@ final class ExportController extends Controller
             ->withHeader('Content-Length', (string) strlen($payload['binary']))
             ->withHeader('Cache-Control', 'no-store, private')
             ->withHeader('X-Content-Type-Options', 'nosniff');
+    }
+
+    /**
+     * @param array<int, string> $kabs
+     */
+    private function buildKabFilterActions(int $tahun, string $kab, array $kabs): string
+    {
+        $esc = static fn (string $v): string => htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $actionUrl = Url::to('/yanfaskes/export');
+
+        $optionsHtml = '<option value="">Semua Kab/Kota</option>';
+        foreach ($kabs as $kOpt) {
+            $selected = $kab === $kOpt ? ' selected' : '';
+            $optionsHtml .= '<option value="' . $esc($kOpt) . '"' . $selected . '>' . $esc($kOpt) . '</option>';
+        }
+
+        $resetHtml = '';
+        if ($kab !== '') {
+            $resetUrl = Url::to('/yanfaskes/export?pilih=1&tahun=' . $tahun);
+            $resetHtml = '<a href="' . $esc($resetUrl) . '" class="smv-btn smv-btn-ghost smv-btn-sm">Reset</a>';
+        }
+
+        return '<form method="get" action="' . $esc($actionUrl) . '" class="d-flex flex-wrap align-items-center gap-2 no-print">'
+            . '<input type="hidden" name="pilih" value="1">'
+            . '<input type="hidden" name="tahun" value="' . $tahun . '">'
+            . '<label for="exportFilterKab" class="visually-hidden">Filter Kab/Kota</label>'
+            . '<select id="exportFilterKab" name="kab" class="form-select form-select-sm" style="width:auto" data-smv-autosubmit="1">'
+            . $optionsHtml
+            . '</select>'
+            . $resetHtml
+            . '<noscript><button type="submit" class="smv-btn smv-btn-outline smv-btn-sm">Terapkan</button></noscript>'
+            . '</form>';
     }
 }

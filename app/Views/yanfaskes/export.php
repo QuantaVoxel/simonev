@@ -22,30 +22,6 @@ $buildExportUrl = static function (string $jenis) use ($url, $tahun, $kab): stri
     return $url('/yanfaskes/export?' . http_build_query($params));
 };
 
-ob_start();
-?>
-<form method="get" action="<?= $e($url('/yanfaskes/export')) ?>" class="d-flex flex-wrap align-items-center gap-2 no-print">
-    <input type="hidden" name="pilih" value="1">
-    <input type="hidden" name="tahun" value="<?= $tahun ?>">
-    <label for="exportFilterKab" class="visually-hidden">Filter Kab/Kota</label>
-    <select id="exportFilterKab" name="kab" class="form-select form-select-sm" style="width:auto" data-smv-autosubmit="1">
-        <option value="">Semua Kab/Kota</option>
-        <?php foreach ($kabs as $kOpt): ?>
-            <option value="<?= $e((string) $kOpt) ?>" <?= $kab === $kOpt ? 'selected' : '' ?>>
-                <?= $e((string) $kOpt) ?>
-            </option>
-        <?php endforeach; ?>
-    </select>
-    <?php if ($kab !== ''): ?>
-        <a href="<?= $e($url('/yanfaskes/export?pilih=1&tahun=' . $tahun)) ?>" class="smv-btn smv-btn-ghost smv-btn-sm">
-            Reset
-        </a>
-    <?php endif; ?>
-    <noscript><button type="submit" class="smv-btn smv-btn-outline smv-btn-sm">Terapkan</button></noscript>
-</form>
-<?php
-$pageActions = (string) ob_get_clean();
-
 $cards = [
     [
         'jenis' => 'FKTP',

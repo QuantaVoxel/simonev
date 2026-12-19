@@ -372,6 +372,46 @@ final class YanfaskesImportExportAndCsvSecurityTest extends TestCase
         $service->importFile($badCsv, 'FKTP', 2026);
     }
 
+    public function testImportRollsBackTransactionOnMidImportFailure(): void
+    {
+        $service = new YanfaskesImportService($this->pdo, false);
+
+        $header = [];
+        for ($n = 1; $n <= YanfaskesImportService::TOTAL_COLS; $n++) {
+            $header[] = YanfaskesExportService::STATIC_HEADERS[$n] ?? ('Butir ' . $n);
+        }
+
+        $row1 = array_fill(0, YanfaskesImportService::TOTAL_COLS, '');
+        $row1[2] = 'FKTP-ATOMIC-1';
+        $row1[3] = 'Klinik Atomic 1';
+        $row1[4] = '500';
+
+        // Baris 2 melampaui batas INT UNSIGNED (4294967295) agar memicu kegagalan PDO di tengah transaksi
+        $row2 = array_fill(0, YanfaskesImportService::TOTAL_COLS, '');
+        $row2[2] = 'FKTP-ATOMIC-2';
+        $row2[3] = 'Klinik Atomic 2';
+        $row2[4] = '999999999999';
+
+        $csvPath = $this->tmpDir . '/atomic_fail.csv';
+        $fh = fopen($csvPath, 'wb');
+        self::assertIsResource($fh);
+        fputcsv($fh, $header, ';', '"', '');
+        fputcsv($fh, $row1, ';', '"', '');
+        fputcsv($fh, $row2, ';', '"', '');
+        fclose($fh);
+
+        $threw = false;
+        try {
+            $service->importFile($csvPath, 'FKTP', 2026);
+        } catch (\Throwable) {
+            $threw = true;
+        }
+
+        self::assertTrue($threw, 'Impor seharusnya gagal saat baris ke-2 melanggar tipe kolom DB.');
+        $cnt = (int) $this->pdo->query("SELECT COUNT(*) FROM rk_faskes WHERE kode = 'FKTP-ATOMIC-1'")->fetchColumn();
+        self::assertSame(0, $cnt, 'Baris pertama harus ikut ter-rollback saat transaksi atomik gagal.');
+    }
+
     public function testExportServiceAndControllerEnforceSec03AcrossAllCategoriesAndZip(): void
     {
         $faskesModel = new Faskes();
@@ -436,7 +476,7 @@ final class YanfaskesImportExportAndCsvSecurityTest extends TestCase
         $firstItemId = (int) $this->pdo->query("SELECT id FROM rk_fkrtl_item WHERE bagian = 'A' AND tipe = 'INPUT' ORDER BY urut ASC LIMIT 1")->fetchColumn();
         $fkrtlItemModel->syncChecklist($fkrtlId, ['B'], [$firstItemId => 'ADA']);
         $fkrtlProfilModel->upsert($fkrtlId, [
-            'skor_kepatuhan' => 88.5,
+            'skor_kepatuhan' => 80.0,
             'tim_anggota' => '@TimEvil, Anggota 2',
         ]);
 
@@ -511,7 +551,7 @@ final class YanfaskesImportExportAndCsvSecurityTest extends TestCase
         $fkrtlRows = $this->parseCsvString($fkrtlCsv);
         self::assertCount(2, $fkrtlRows);
         self::assertSame("'=IMPORTXML(\"http://evil\")", $fkrtlRows[1][3]);
-        self::assertSame('88,5', $fkrtlRows[1][11]);
+        self::assertSame('80', $fkrtlRows[1][11]);
         self::assertSame("'@TimEvil, Anggota 2", $fkrtlRows[1][12]);
         self::assertSame('Hemodialisa', $fkrtlRows[1][13]);
         self::assertSame("'+CatatanRS", end($fkrtlRows[1]));
@@ -591,6 +631,7 @@ final class YanfaskesImportExportAndCsvSecurityTest extends TestCase
         self::assertSame(200, $centerRes->status());
         $centerHtml = $centerRes->content();
         self::assertStringContainsString('Pusat Export Data Yanfaskes', $centerHtml);
+        self::assertStringContainsString('id="exportFilterKab"', $centerHtml);
         self::assertStringContainsString('Unduh Paket Lengkap (.zip)', $centerHtml);
         self::assertStringContainsString('FKTP (105 Kolom)', $centerHtml);
         self::assertStringContainsString('FKRTL (Bagian A–E)', $centerHtml);
@@ -603,7 +644,11 @@ final class YanfaskesImportExportAndCsvSecurityTest extends TestCase
 
         $importPageRes = $app->handle($this->makeRequest('GET', '/yanfaskes/import', ['tahun' => '2026']));
         self::assertSame(200, $importPageRes->status());
-        self::assertStringContainsString('Import Data dari Excel (CSV)', $importPageRes->content());
+        $importHtml = $importPageRes->content();
+        self::assertStringContainsString('Import Data dari Excel (CSV)', $importHtml);
+        self::assertStringContainsString('Lihat Daftar FKTP', $importHtml);
+        self::assertStringContainsString('Pusat Export', $importHtml);
+        self::assertStringContainsString('id="btnImportCsv"', $importHtml);
 
         // POST /yanfaskes/import tanpa CSRF ditolak 403
         $noCsrfImport = $app->handle($this->makeRequest('POST', '/yanfaskes/import'));

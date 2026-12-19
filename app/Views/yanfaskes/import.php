@@ -12,15 +12,6 @@ $report = is_array($report ?? null) ? $report : null;
 $importError = is_string($importError ?? null) && $importError !== '' ? $importError : null;
 $maxMb = (int) round(((int) ($maxBytes ?? (15 * 1024 * 1024))) / (1024 * 1024));
 
-$pageActions = '<a href="' . $e($url('/yanfaskes/daftar?jenis=' . rawurlencode($jenis) . '&tahun=' . $tahun)) . '" class="smv-btn smv-btn-outline smv-btn-sm">'
-    . '<i class="fa-solid fa-table-list" aria-hidden="true"></i>'
-    . '<span>Lihat Daftar ' . $e($jenis) . '</span>'
-    . '</a>'
-    . '<a href="' . $e($url('/yanfaskes/export?pilih=1&tahun=' . $tahun)) . '" class="smv-btn smv-btn-ghost smv-btn-sm">'
-    . '<i class="fa-solid fa-file-export" aria-hidden="true"></i>'
-    . '<span>Pusat Export</span>'
-    . '</a>';
-
 $steps = [
     [
         'no' => '1',
@@ -78,7 +69,8 @@ $steps = [
             </div>
         <?php endif; ?>
 
-        <form method="post"
+        <form id="formImportCsv"
+              method="post"
               action="<?= $e($url('/yanfaskes/import')) ?>"
               enctype="multipart/form-data"
               class="row g-3 align-items-end">
@@ -101,7 +93,7 @@ $steps = [
             </div>
 
             <div class="col-auto">
-                <button type="submit" class="smv-btn smv-btn-primary">
+                <button id="btnImportCsv" type="submit" class="smv-btn smv-btn-primary">
                     <i class="fa-solid fa-upload" aria-hidden="true"></i>
                     <span>Proses Import CSV</span>
                 </button>

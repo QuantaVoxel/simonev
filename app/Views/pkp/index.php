@@ -69,9 +69,9 @@ declare(strict_types=1);
             </div>
             <div class="col-md-4">
                 <div class="p-3 rounded-3 border bg-light h-100">
-                    <div class="fw-bold mb-1">2. Pilih Petugas &amp; Kirim Blast</div>
+                    <div class="fw-bold mb-1">2. Sesuaikan Template &amp; Kirim Blast</div>
                     <p class="small text-muted mb-0">
-                        Pilih nama petugas pengirim (telekolekting), sesuaikan template pesan bila diperlukan, lalu klik <strong>WA</strong> atau <strong>Email</strong> untuk mengirim sekaligus mencatat capaian.
+                        Sesuaikan template pesan bila diperlukan, lalu klik <strong>WA</strong> atau <strong>Email</strong> untuk mengirim pengingat penagihan sekaligus mencatat log pengiriman.
                     </p>
                 </div>
             </div>

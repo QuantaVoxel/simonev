@@ -359,12 +359,10 @@
 
         let dataStore = [];
         let filteredStore = [];
-        let officersStore = [];
         let activeTemplates = Object.assign({}, defaultTemplates);
         let currentPage = 1;
 
         // Referensi Elemen DOM
-        const officerSelect = document.getElementById('teleOfficerSelect');
         const excelInput = document.getElementById('excelFileInput');
         const btnDownloadSample = document.getElementById('btnDownloadSample');
         const btnToggleEditor = document.getElementById('btnToggleEditor');
@@ -469,43 +467,6 @@
 
             if (resultCountEl) {
                 resultCountEl.textContent = 'Gagal memuat data';
-            }
-        }
-
-        /**
-         * Mengisi dropdown petugas pengirim secara aman dengan DOM API (SEC-01).
-         */
-        function populateOfficerDropdown() {
-            if (!officerSelect) {
-                return;
-            }
-
-            const prevSelected = officerSelect.value;
-            const fragment = document.createDocumentFragment();
-
-            if (!officersStore.length) {
-                const emptyOpt = document.createElement('option');
-                emptyOpt.value = '0';
-                emptyOpt.textContent = 'Belum ada petugas telekolekting terdaftar';
-                fragment.appendChild(emptyOpt);
-                officerSelect.replaceChildren(fragment);
-                return;
-            }
-
-            officersStore.forEach(function (officer) {
-                const opt = document.createElement('option');
-                opt.value = String(officer.id);
-                const label = officer.jabatan
-                    ? String(officer.nama || '') + ' — ' + String(officer.jabatan)
-                    : String(officer.nama || '');
-                opt.textContent = label;
-                fragment.appendChild(opt);
-            });
-
-            officerSelect.replaceChildren(fragment);
-
-            if (prevSelected && officersStore.some(function (o) { return String(o.id) === prevSelected; })) {
-                officerSelect.value = prevSelected;
             }
         }
 
@@ -948,20 +909,11 @@
                     })
                     : [];
 
-                officersStore = Array.isArray(result.officers)
-                    ? result.officers.map(function (x) {
-                        return Object.assign({}, x, {
-                            id: Number(x.id),
-                        });
-                    })
-                    : [];
-
                 activeTemplates = Object.assign({}, defaultTemplates, result.templates || {});
                 if (templateTextarea) {
                     templateTextarea.value = activeTemplates[currentModule] || '';
                 }
 
-                populateOfficerDropdown();
                 applyFilters(false);
             } catch (err) {
                 const msg = err && err.message ? err.message : 'Gagal menghubungi server.';
@@ -1262,12 +1214,11 @@
         }
 
         async function markMessage(participantId, channel) {
-            const officerId = officerSelect ? (Number(officerSelect.value) || 0) : 0;
             const res = await window.SMV.fetchJson(apiUrl('mark_sent'), {
                 module: currentModule,
                 id: participantId,
                 channel: channel,
-                officerId: officerId,
+                officerId: 0,
                 tahun: periode.tahun,
                 bulan: periode.bulan,
             }, 'POST');
@@ -1321,11 +1272,10 @@
             if (mailEnabled) {
                 window.SMV.setLoading(btn, true, 'Mengirim...');
                 try {
-                    const officerId = officerSelect ? (Number(officerSelect.value) || 0) : 0;
                     const res = await window.SMV.fetchJson(apiUrl('send_email'), {
                         module: currentModule,
                         id: item.id,
-                        officerId: officerId,
+                        officerId: 0,
                         tahun: periode.tahun,
                         bulan: periode.bulan,
                         template: tpl,

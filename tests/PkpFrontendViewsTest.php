@@ -189,7 +189,7 @@ final class PkpFrontendViewsTest extends TestCase
             self::assertStringContainsString('id="pkpWorkspaceApp"', $html);
             self::assertStringContainsString('data-module="' . $modKey . '"', $html);
             self::assertStringContainsString($expectedTitle, $html);
-            self::assertStringContainsString('id="teleOfficerSelect"', $html);
+            self::assertStringNotContainsString('id="teleOfficerSelect"', $html);
             self::assertStringContainsString('id="excelFileInput"', $html);
             self::assertStringContainsString('id="addParticipantModal"', $html);
             self::assertStringContainsString('id="templateTextarea"', $html);

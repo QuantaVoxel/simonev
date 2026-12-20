@@ -25,30 +25,6 @@ $workspaceConfig = [
 <div id="pkpWorkspaceApp" data-module="<?= $e($moduleKey) ?>">
     <script type="application/json" id="pkpWorkspaceConfig"><?= $js($workspaceConfig) ?></script>
 
-    <!-- Pilihan Petugas Pengirim -->
-    <div class="smv-card mb-4">
-        <div class="smv-card-body d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
-            <div class="d-flex align-items-center gap-2">
-                <span class="smv-chip" aria-hidden="true">
-                    <i class="fa-solid fa-user-check"></i>
-                </span>
-                <div>
-                    <label for="teleOfficerSelect" class="smv-label mb-0">
-                        Pilih Nama Petugas Pengirim (Telekolekting)
-                    </label>
-                    <div class="smv-help mt-0">
-                        Setiap pengiriman WA/Email tercatat ke capaian M1 petugas terpilih pada periode berjalan.
-                    </div>
-                </div>
-            </div>
-            <div style="min-width: 260px; max-width: 360px; width: 100%;">
-                <select id="teleOfficerSelect" class="form-select">
-                    <option value="">Memuat daftar petugas...</option>
-                </select>
-            </div>
-        </div>
-    </div>
-
     <!-- Kontrol Impor Excel, Tambah Peserta, Template & Export -->
     <div class="smv-card mb-4">
         <div class="smv-card-head">

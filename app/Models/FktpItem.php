@@ -17,9 +17,169 @@ final class FktpItem extends Model
     /** @var array<int, string> */
     public const KELOMPOK_ADA = ['ALAT', 'OBAT', 'KOMITMEN'];
 
+    /** @var array<int, string> */
+    public const KELOMPOK_ORDER = ['DOKUMEN', 'USG', 'ALAT', 'OBAT', 'KOMITMEN'];
+
     protected string $table = 'rk_item';
 
     protected string $primaryKey = 'id';
+
+    /**
+     * Mengembalikan daftar master butir FKTP (rk_item) dengan filter opsional,
+     * terurut menurut kolom_no ASC.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function listMasterItems(string $kelompok = '', string $search = '', string $wajibFilter = ''): array
+    {
+        $where = [];
+        $params = [];
+
+        $kelompokNorm = strtoupper(trim($kelompok));
+        if (in_array($kelompokNorm, self::KELOMPOK_ORDER, true)) {
+            $where[] = 'kelompok = :kelompok';
+            $params['kelompok'] = $kelompokNorm;
+        }
+
+        $wajibNorm = trim($wajibFilter);
+        if ($wajibNorm === '1' || $wajibNorm === '0') {
+            $where[] = 'wajib = :wajib';
+            $params['wajib'] = (int) $wajibNorm;
+        }
+
+        $searchNorm = trim($search);
+        if ($searchNorm !== '') {
+            $where[] = '(nama LIKE :q_nama OR COALESCE(header_asli, \'\') LIKE :q_header OR CAST(kolom_no AS CHAR) LIKE :q_kolom)';
+            $like = '%' . $searchNorm . '%';
+            $params['q_nama'] = $like;
+            $params['q_header'] = $like;
+            $params['q_kolom'] = $like;
+        }
+
+        $sql = 'SELECT id, kolom_no, kelompok, nama, header_asli, wajib FROM rk_item';
+        if ($where !== []) {
+            $sql .= ' WHERE ' . implode(' AND ', $where);
+        }
+        $sql .= ' ORDER BY kolom_no ASC';
+
+        $stmt = $this->db()->prepare($sql);
+        $stmt->execute($params);
+
+        $rows = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $kelompokVal = (string) ($row['kelompok'] ?? '');
+            $namaVal = (string) ($row['nama'] ?? '');
+            $rows[] = [
+                'id' => (int) $row['id'],
+                'kolom_no' => (int) $row['kolom_no'],
+                'kelompok' => $kelompokVal,
+                'nama' => $namaVal,
+                'nama_bersih' => YanfaskesKelengkapanService::cleanLabel($namaVal),
+                'header_asli' => (string) ($row['header_asli'] ?? ''),
+                'wajib' => (int) ($row['wajib'] ?? 1),
+                'eligible_syarat' => YanfaskesKelengkapanService::isFktpRequirementEligible($kelompokVal, $namaVal),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Mengambil satu baris master butir FKTP berdasarkan ID.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function findMasterItem(int $id): ?array
+    {
+        $row = $this->fetchOne(
+            'SELECT id, kolom_no, kelompok, nama, header_asli, wajib FROM rk_item WHERE id = :id LIMIT 1',
+            ['id' => $id]
+        );
+        if ($row === null) {
+            return null;
+        }
+
+        $kelompokVal = (string) ($row['kelompok'] ?? '');
+        $namaVal = (string) ($row['nama'] ?? '');
+
+        return [
+            'id' => (int) $row['id'],
+            'kolom_no' => (int) $row['kolom_no'],
+            'kelompok' => $kelompokVal,
+            'nama' => $namaVal,
+            'nama_bersih' => YanfaskesKelengkapanService::cleanLabel($namaVal),
+            'header_asli' => (string) ($row['header_asli'] ?? ''),
+            'wajib' => (int) ($row['wajib'] ?? 1),
+            'eligible_syarat' => YanfaskesKelengkapanService::isFktpRequirementEligible($kelompokVal, $namaVal),
+        ];
+    }
+
+    /**
+     * Ringkasan jumlah master butir FKTP secara keseluruhan dan per kelompok.
+     *
+     * @return array{
+     *   total: int,
+     *   wajib: int,
+     *   opsional: int,
+     *   per_kelompok: array<string, array{total: int, wajib: int, opsional: int}>
+     * }
+     */
+    public function masterSummaryCounts(): array
+    {
+        $rows = $this->fetchAll(
+            'SELECT kelompok, COUNT(*) AS total, SUM(CASE WHEN wajib = 1 THEN 1 ELSE 0 END) AS wajib_cnt '
+            . 'FROM rk_item GROUP BY kelompok'
+        );
+
+        $perKelompok = [];
+        foreach (self::KELOMPOK_ORDER as $kel) {
+            $perKelompok[$kel] = ['total' => 0, 'wajib' => 0, 'opsional' => 0];
+        }
+
+        $total = 0;
+        $wajib = 0;
+        foreach ($rows as $row) {
+            $kel = (string) ($row['kelompok'] ?? '');
+            $t = (int) ($row['total'] ?? 0);
+            $w = (int) ($row['wajib_cnt'] ?? 0);
+            $o = max(0, $t - $w);
+
+            $perKelompok[$kel] = ['total' => $t, 'wajib' => $w, 'opsional' => $o];
+            $total += $t;
+            $wajib += $w;
+        }
+
+        return [
+            'total' => $total,
+            'wajib' => $wajib,
+            'opsional' => max(0, $total - $wajib),
+            'per_kelompok' => $perKelompok,
+        ];
+    }
+
+    /**
+     * Mengubah status wajib (1/0) satu butir rk_item.
+     */
+    public function setWajib(int $id, bool $wajib): bool
+    {
+        $stmt = $this->db()->prepare('UPDATE rk_item SET wajib = :wajib WHERE id = :id');
+        return $stmt->execute([
+            'wajib' => $wajib ? 1 : 0,
+            'id' => $id,
+        ]);
+    }
+
+    /**
+     * Memperbarui label tampilan (nama) satu butir rk_item tanpa mengubah kolom_no atau header_asli.
+     */
+    public function updateLabel(int $id, string $nama): bool
+    {
+        $stmt = $this->db()->prepare('UPDATE rk_item SET nama = :nama WHERE id = :id');
+        return $stmt->execute([
+            'nama' => mb_substr(trim($nama), 0, 255),
+            'id' => $id,
+        ]);
+    }
 
     /**
      * Mengembalikan seluruh butir FKTP beserta nilai yang sudah diisi untuk faskes tertentu,

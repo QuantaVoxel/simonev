@@ -42,6 +42,7 @@ $menusByDivisi = [
             ['label' => 'Portal Admin', 'path' => '/admin/portal', 'icon' => 'fa-solid fa-gauge-high'],
             ['label' => 'Kelola Pengguna', 'path' => '/admin/pengguna', 'icon' => 'fa-solid fa-users-gear'],
             ['label' => 'Pengaturan', 'path' => '/admin/pengaturan', 'icon' => 'fa-solid fa-sliders'],
+            ['label' => 'Backup Database', 'path' => '/admin/backup', 'icon' => 'fa-solid fa-database'],
         ],
         'Modul Divisi' => [
             ['label' => 'PKP — SiBlast', 'path' => '/pkp', 'icon' => 'fa-solid fa-paper-plane'],
@@ -98,6 +99,7 @@ $menusByDivisi = [
             ['label' => 'Apotek / Lab / Optik', 'path' => '/yanfaskes/penunjang', 'icon' => 'fa-solid fa-prescription-bottle-medical'],
         ],
         'Data & Berkas' => [
+            ['label' => 'Master Butir FKTP', 'path' => '/yanfaskes/master-item', 'icon' => 'fa-solid fa-list-check'],
             ['label' => 'Import CSV', 'path' => '/yanfaskes/import', 'icon' => 'fa-solid fa-file-import'],
             ['label' => 'Pusat Export CSV/ZIP', 'path' => '/yanfaskes/export?pilih=1', 'icon' => 'fa-solid fa-file-export'],
         ],
@@ -135,6 +137,7 @@ $isMenuActive = static function (string $itemPath) use ($requestPath, $requestQu
         '/admin/portal' => ['/portal', '/admin/portal'],
         '/admin/pengguna' => ['/pengguna', '/admin/pengguna'],
         '/admin/pengaturan' => ['/pengaturan', '/admin/pengaturan'],
+        '/admin/backup' => ['/backup', '/admin/backup'],
     ];
     if (isset($aliases[$itemBase]) && in_array($requestPath, $aliases[$itemBase], true)) {
         return true;

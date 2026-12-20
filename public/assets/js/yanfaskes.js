@@ -509,6 +509,225 @@
         }
     }
 
+    function initMasterItemManager() {
+        const configEl = document.getElementById('smvMasterItemConfig');
+        if (!configEl) {
+            return;
+        }
+
+        let config = {};
+        try {
+            config = JSON.parse(configEl.textContent || '{}');
+        } catch (_err) {
+            return;
+        }
+
+        const toggleUrlBase = String(config.toggleUrlBase || '/yanfaskes/master-item/');
+        const labelUrlBase = String(config.labelUrlBase || '/yanfaskes/master-item/');
+
+        function updateSummaryCards(data) {
+            if (!data) {
+                return;
+            }
+            const summary = data.summary || {};
+            const elWajib = document.getElementById('smvMasterTotalWajib');
+            const elOpsional = document.getElementById('smvMasterTotalOpsional');
+            const elRequired = document.getElementById('smvMasterRequiredCount');
+
+            if (elWajib && typeof summary.wajib !== 'undefined') {
+                elWajib.textContent = String(summary.wajib);
+            }
+            if (elOpsional && typeof summary.opsional !== 'undefined') {
+                elOpsional.textContent = String(summary.opsional);
+            }
+            if (elRequired && typeof data.required_count !== 'undefined') {
+                elRequired.textContent = String(data.required_count);
+            }
+        }
+
+        // 1. Toggle Wajib (1/0) dengan konfirmasi dampak perhitungan kelengkapan
+        document.addEventListener('change', function (ev) {
+            const toggle = ev.target && ev.target.closest ? ev.target.closest('[data-master-toggle-wajib]') : null;
+            if (!toggle) {
+                return;
+            }
+
+            const itemId = toggle.getAttribute('data-item-id') || '';
+            const kolomNo = toggle.getAttribute('data-kolom-no') || '';
+            const itemName = toggle.getAttribute('data-item-name') || '';
+            const eligible = toggle.getAttribute('data-eligible') === '1';
+            const targetWajib = Boolean(toggle.checked);
+
+            // Kembalikan visual switch sementara menunggu konfirmasi user
+            toggle.checked = !targetWajib;
+
+            if (!window.SMV) {
+                return;
+            }
+
+            let message = targetWajib
+                ? 'Mengaktifkan status WAJIB pada butir #' + kolomNo + ' ("' + itemName + '") akan memasukkannya ke dalam perhitungan skor kelengkapan FKTP di Dashboard, Rekapitulasi, dan Daftar FKTP.'
+                : 'Menonaktifkan status wajib (menjadi OPSIONAL) pada butir #' + kolomNo + ' ("' + itemName + '") akan mengecualikannya dari perhitungan skor kelengkapan FKTP di Dashboard, Rekapitulasi, dan Daftar FKTP.';
+
+            if (!eligible) {
+                message += ' Catatan: butir ini termasuk kelompok USG / kolom ringkasan non-syarat sehingga tidak dihitung pada skor kelengkapan otomatis.';
+            }
+
+            window.SMV.confirm({
+                title: targetWajib ? 'Aktifkan Status Wajib?' : 'Ubah ke Status Opsional?',
+                message: message,
+                confirmLabel: targetWajib ? 'Ya, Jadikan Wajib' : 'Ya, Jadikan Opsional',
+                variant: 'warning',
+                onConfirm: function (modal, okBtn) {
+                    window.SMV.setLoading(okBtn, true, 'Menyimpan...');
+                    window.SMV.fetchJson(
+                        toggleUrlBase + encodeURIComponent(itemId) + '/toggle-wajib',
+                        { wajib: targetWajib ? 1 : 0 },
+                        'POST'
+                    ).then(function (res) {
+                        window.SMV.setLoading(okBtn, false);
+                        if (!res.ok || !res.data || res.data.ok !== true) {
+                            const errMsg = (res.data && res.data.error) ? res.data.error : 'Gagal memperbarui status wajib.';
+                            window.SMV.toast('danger', errMsg);
+                            return;
+                        }
+
+                        toggle.checked = targetWajib;
+                        const row = toggle.closest('tr');
+                        const badge = row ? row.querySelector('[data-master-wajib-badge]') : null;
+                        if (badge) {
+                            badge.className = 'smv-badge ' + (targetWajib ? 'smv-badge-success' : 'smv-badge-neutral');
+                            badge.textContent = targetWajib ? 'Wajib (1)' : 'Opsional (0)';
+                        }
+
+                        updateSummaryCards(res.data);
+                        modal.hide();
+                        window.SMV.toast('success', res.data.message || 'Status wajib berhasil diperbarui.');
+                    }).catch(function () {
+                        window.SMV.setLoading(okBtn, false);
+                        window.SMV.toast('danger', 'Terjadi kesalahan jaringan saat menyimpan perubahan.');
+                    });
+                },
+            });
+        });
+
+        // 2. Modal Ubah Label Tampilan (nama) tanpa mengubah kolom_no & header_asli
+        const labelModalEl = document.getElementById('smvMasterLabelModal');
+        const labelForm = document.getElementById('smvMasterLabelForm');
+        const labelItemIdInput = document.getElementById('smvMasterLabelItemId');
+        const labelKolomEl = document.getElementById('smvMasterLabelKolom');
+        const labelHeaderWrap = document.getElementById('smvMasterLabelHeaderWrap');
+        const labelHeaderEl = document.getElementById('smvMasterLabelHeader');
+        const labelInput = document.getElementById('smvMasterLabelInput');
+        const labelSubmit = document.getElementById('smvMasterLabelSubmit');
+
+        let activeEditBtn = null;
+
+        document.addEventListener('click', function (ev) {
+            const btn = ev.target && ev.target.closest ? ev.target.closest('[data-master-edit-label]') : null;
+            if (!btn || !labelModalEl || typeof window.bootstrap === 'undefined') {
+                return;
+            }
+
+            activeEditBtn = btn;
+            const itemId = btn.getAttribute('data-item-id') || '';
+            const kolomNo = btn.getAttribute('data-kolom-no') || '';
+            const nama = btn.getAttribute('data-item-nama') || '';
+            const headerAsli = btn.getAttribute('data-header-asli') || '';
+
+            if (labelItemIdInput) {
+                labelItemIdInput.value = itemId;
+            }
+            if (labelKolomEl) {
+                labelKolomEl.textContent = '#' + kolomNo;
+            }
+            if (labelHeaderWrap && labelHeaderEl) {
+                if (headerAsli !== '') {
+                    labelHeaderWrap.classList.remove('d-none');
+                    labelHeaderEl.textContent = headerAsli;
+                } else {
+                    labelHeaderWrap.classList.add('d-none');
+                }
+            }
+            if (labelInput) {
+                labelInput.value = nama;
+            }
+            if (labelForm) {
+                labelForm.setAttribute('action', labelUrlBase + encodeURIComponent(itemId) + '/label');
+            }
+
+            const modal = window.bootstrap.Modal.getOrCreateInstance(labelModalEl);
+            modal.show();
+            window.setTimeout(function () {
+                if (labelInput) {
+                    labelInput.focus();
+                    labelInput.select();
+                }
+            }, 150);
+        });
+
+        if (labelForm) {
+            labelForm.addEventListener('submit', function (ev) {
+                if (!window.SMV) {
+                    return;
+                }
+                ev.preventDefault();
+
+                const itemId = labelItemIdInput ? labelItemIdInput.value : '';
+                const nama = labelInput ? labelInput.value.trim() : '';
+                if (!nama) {
+                    window.SMV.toast('danger', 'Label tampilan butir tidak boleh kosong.');
+                    return;
+                }
+
+                window.SMV.setLoading(labelSubmit, true, 'Menyimpan...');
+                window.SMV.fetchJson(
+                    labelUrlBase + encodeURIComponent(itemId) + '/label',
+                    { nama: nama },
+                    'POST'
+                ).then(function (res) {
+                    window.SMV.setLoading(labelSubmit, false);
+                    if (!res.ok || !res.data || res.data.ok !== true) {
+                        const errMsg = (res.data && res.data.error) ? res.data.error : 'Gagal memperbarui label tampilan.';
+                        window.SMV.toast('danger', errMsg);
+                        return;
+                    }
+
+                    const updated = res.data.item || {};
+                    const row = document.querySelector('tr[data-master-row="' + CSS.escape(String(itemId)) + '"]');
+                    if (row) {
+                        const textEl = row.querySelector('[data-master-label-text]');
+                        if (textEl) {
+                            textEl.textContent = String(updated.nama_bersih || updated.nama || nama);
+                        }
+                        const toggleEl = row.querySelector('[data-master-toggle-wajib]');
+                        if (toggleEl) {
+                            toggleEl.setAttribute('data-item-name', String(updated.nama_bersih || updated.nama || nama));
+                        }
+                    }
+                    if (activeEditBtn) {
+                        activeEditBtn.setAttribute('data-item-nama', String(updated.nama || nama));
+                    }
+
+                    if (typeof res.data.required_count !== 'undefined') {
+                        const elRequired = document.getElementById('smvMasterRequiredCount');
+                        if (elRequired) {
+                            elRequired.textContent = String(res.data.required_count);
+                        }
+                    }
+
+                    if (labelModalEl && typeof window.bootstrap !== 'undefined') {
+                        window.bootstrap.Modal.getOrCreateInstance(labelModalEl).hide();
+                    }
+                    window.SMV.toast('success', res.data.message || 'Label tampilan berhasil diperbarui.');
+                }).catch(function () {
+                    window.SMV.setLoading(labelSubmit, false);
+                    window.SMV.toast('danger', 'Terjadi kesalahan jaringan saat menyimpan label.');
+                });
+            });
+        }
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         document.querySelectorAll('[data-smv-print]').forEach(function (btn) {
             btn.addEventListener('click', function () {
@@ -520,5 +739,6 @@
         initChecklistSelects();
         initBerkasUploader();
         initPenunjangDetail();
+        initMasterItemManager();
     });
 })();

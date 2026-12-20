@@ -149,11 +149,9 @@ final class YanfaskesKelengkapanService
 
         $ids = [];
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-            $nama = trim((string) ($row['nama'] ?? ''));
-            if (
-                $row['kelompok'] === 'DOKUMEN'
-                && preg_match('/^(tim|layanan tambahan|belum diisi|nilai rekredensialing|nama input)\b|^jumlah/iu', $nama) === 1
-            ) {
+            $kelompok = (string) ($row['kelompok'] ?? '');
+            $nama = (string) ($row['nama'] ?? '');
+            if (!self::isFktpRequirementEligible($kelompok, $nama)) {
                 continue;
             }
             $ids[] = (int) $row['id'];
@@ -161,6 +159,34 @@ final class YanfaskesKelengkapanService
 
         $this->cachedFktpRequiredItemIds = $ids;
         return $ids;
+    }
+
+    /**
+     * Menentukan apakah sebuah butir rk_item berpotensi dihitung sebagai syarat kelengkapan FKTP
+     * (mengecualikan kelompok USG dan kolom ringkasan non-syarat pada kelompok DOKUMEN).
+     */
+    public static function isFktpRequirementEligible(string $kelompok, string $nama): bool
+    {
+        if (!in_array($kelompok, ['DOKUMEN', 'ALAT', 'OBAT', 'KOMITMEN'], true)) {
+            return false;
+        }
+
+        if (
+            $kelompok === 'DOKUMEN'
+            && preg_match('/^(tim|layanan tambahan|belum diisi|nilai rekredensialing|nama input)\b|^jumlah/iu', trim($nama)) === 1
+        ) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Menghapus cache internal daftar ID butir wajib dalam satu instance service.
+     */
+    public function clearCache(): void
+    {
+        $this->cachedFktpRequiredItemIds = null;
     }
 
     /**

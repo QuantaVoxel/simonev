@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Controllers\AccountController;
+use App\Controllers\Admin\BackupController;
 use App\Controllers\AuthController;
 use App\Controllers\Kepesertaan\BadanUsahaController;
 use App\Controllers\Kepesertaan\DashboardController as KepesertaanDashboardController;
@@ -20,6 +21,7 @@ use App\Controllers\Yanfaskes\DashboardController as YanfaskesDashboardControlle
 use App\Controllers\Yanfaskes\ExportController as YanfaskesExportController;
 use App\Controllers\Yanfaskes\FaskesController as YanfaskesFaskesController;
 use App\Controllers\Yanfaskes\ImportController as YanfaskesImportController;
+use App\Controllers\Yanfaskes\MasterItemController as YanfaskesMasterItemController;
 use App\Controllers\Yanfaskes\PenunjangBerkasController as YanfaskesPenunjangBerkasController;
 use App\Controllers\Yanfaskes\PenunjangController as YanfaskesPenunjangController;
 use App\Controllers\Yanfaskes\RekapController as YanfaskesRekapController;
@@ -80,6 +82,15 @@ $router->get('/pengaturan', [SettingController::class, 'index'], ['auth', 'sessi
 $router->post('/pengaturan', [SettingController::class, 'update'], ['csrf', 'auth', 'session_validator', 'role:admin']);
 $router->get('/admin/pengaturan', [SettingController::class, 'index'], ['auth', 'session_validator', 'role:admin']);
 $router->post('/admin/pengaturan', [SettingController::class, 'update'], ['csrf', 'auth', 'session_validator', 'role:admin']);
+
+// Backup Database & Lampiran (khusus role admin — Fase 2 Opsional)
+$router->group('/admin/backup', ['auth', 'session_validator', 'role:admin'], function (Router $r): void {
+    $r->get('/', [BackupController::class, 'index']);
+    $r->post('/', [BackupController::class, 'download'], ['csrf']);
+    $r->post('/download', [BackupController::class, 'download'], ['csrf']);
+});
+$router->get('/backup', [BackupController::class, 'index'], ['auth', 'session_validator', 'role:admin']);
+$router->post('/backup', [BackupController::class, 'download'], ['csrf', 'auth', 'session_validator', 'role:admin']);
 
 // Modul PKP (SiBlast) & API JSON PKP (dilindungi Auth + SessionValidator + RoleMiddleware)
 $router->group('/pkp', ['auth', 'session_validator', 'role:pkp'], function (Router $r): void {
@@ -165,4 +176,9 @@ $router->group('/yanfaskes', ['auth', 'session_validator', 'role:yanfaskes'], fu
     $r->get('/import', [YanfaskesImportController::class, 'index']);
     $r->post('/import', [YanfaskesImportController::class, 'store'], ['csrf']);
     $r->get('/export', [YanfaskesExportController::class, 'index']);
+
+    // Pengelola Master Butir FKTP & Toggle Wajib (Fase 2 Opsional)
+    $r->get('/master-item', [YanfaskesMasterItemController::class, 'index']);
+    $r->post('/master-item/{id}/toggle-wajib', [YanfaskesMasterItemController::class, 'toggleWajib'], ['csrf']);
+    $r->post('/master-item/{id}/label', [YanfaskesMasterItemController::class, 'updateLabel'], ['csrf']);
 });

@@ -58,34 +58,27 @@ final class AuthController extends Controller
 
     public function showLogin(Request $request): Response
     {
-        $rawDivisi = $request->query('divisi');
-        $hasExplicitDivision = is_string($rawDivisi) && Divisi::tryFromInput($rawDivisi) !== null;
-        $selectedDivisi = $hasExplicitDivision
-            ? Divisi::tryFromInput((string) $rawDivisi)->value
-            : Divisi::Pkp->value;
-
         $error = '';
         $reason = (string) $request->query('reason', '');
         if ($reason === 'inactive') {
             $error = 'Sesi Anda berakhir karena akun dinonaktifkan atau berubah. Hubungi administrator.';
         }
 
-        return $this->renderLoginPage($selectedDivisi, $hasExplicitDivision, '', $error);
+        return $this->renderLoginPage('', $error);
     }
 
+    /**
+     * Memproses login hanya dengan username + password. Divisi tujuan dibaca dari
+     * akun di database oleh AuthService, sehingga input `divisi` dari form diabaikan.
+     */
     public function login(Request $request): Response
     {
         $username = (string) $request->input('username', '');
         $password = (string) $request->input('password', '');
-        $rawDivisi = (string) $request->input('divisi', '');
-
-        $parsedDivisi = Divisi::tryFromInput($rawDivisi);
-        $selectedDivisi = $parsedDivisi?->value ?? Divisi::Pkp->value;
 
         $result = $this->authService->attemptLogin(
             $username,
             $password,
-            $rawDivisi,
             $request->ip(),
             $request->userAgent()
         );
@@ -93,8 +86,6 @@ final class AuthController extends Controller
         if (!$result['ok']) {
             $status = ($result['code'] ?? '') === 'locked' ? 429 : 422;
             return $this->renderLoginPage(
-                selectedDivisi: $selectedDivisi,
-                hasExplicitDivision: $parsedDivisi !== null,
                 oldUsername: trim($username),
                 error: (string) ($result['error'] ?? 'Login gagal.'),
                 status: $status
@@ -113,8 +104,6 @@ final class AuthController extends Controller
     }
 
     private function renderLoginPage(
-        string $selectedDivisi,
-        bool $hasExplicitDivision,
         string $oldUsername,
         string $error,
         int $status = 200,
@@ -130,33 +119,11 @@ final class AuthController extends Controller
             $setupAvailable = $needsSetup && strlen($setupKey) >= 8;
         }
 
-        $divisions = [
-            Divisi::Pkp->value => [
-                'label' => Divisi::Pkp->shortLabel(),
-                'desc' => Divisi::Pkp->description(),
-            ],
-            Divisi::Kepesertaan->value => [
-                'label' => Divisi::Kepesertaan->shortLabel(),
-                'desc' => Divisi::Kepesertaan->description(),
-            ],
-            Divisi::Yanfaskes->value => [
-                'label' => Divisi::Yanfaskes->shortLabel(),
-                'desc' => Divisi::Yanfaskes->description(),
-            ],
-            Divisi::Admin->value => [
-                'label' => Divisi::Admin->shortLabel(),
-                'desc' => Divisi::Admin->description(),
-            ],
-        ];
-
         return $this->view('auth/login', [
             'pageTitle' => 'Masuk',
-            'authDivision' => $selectedDivisi,
+            'authDivision' => Divisi::Pkp->value,
             'authCaptionTitle' => 'SIMONEV BPJS Kesehatan',
             'authCaptionText' => 'Sistem Informasi Monitoring & Evaluasi Terpadu — Cabang Makassar (PKP · Kepesertaan · Yanfaskes).',
-            'divisions' => $divisions,
-            'selectedDivisi' => $selectedDivisi,
-            'hasExplicitDivision' => $hasExplicitDivision,
             'oldUsername' => $oldUsername,
             'error' => $error,
             'tablesReady' => $tablesReady,

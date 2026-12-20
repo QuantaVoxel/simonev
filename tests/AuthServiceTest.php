@@ -84,7 +84,7 @@ final class AuthServiceTest extends TestCase
         parent::tearDown();
     }
 
-    public function testAuthServicePasswordHashingLoginDivisionMismatchAndTenMinuteLockout(): void
+    public function testAuthServicePasswordHashingLoginWithoutDivisionAndTenMinuteLockout(): void
     {
         $userModel = new User();
         $session = new Session();
@@ -114,23 +114,36 @@ final class AuthServiceTest extends TestCase
             'aktif' => 1,
         ]);
 
-        // Salah role / divisi ditolak
-        $wrongRole = $auth->attemptLogin('yan_test', 'YanPass123!', 'pkp', '127.0.0.1', 'PHPUnit');
-        self::assertFalse($wrongRole['ok']);
-        self::assertSame('division_mismatch', $wrongRole['code'] ?? null);
+        // Kredensial kosong ditolak tanpa menyentuh hitungan gagal
+        $empty = $auth->attemptLogin('yan_test', '', '127.0.0.1', 'PHPUnit');
+        self::assertFalse($empty['ok']);
+        self::assertSame('empty_credentials', $empty['code'] ?? null);
+
+        // Username tidak dikenal -> pesan generik
+        $unknown = $auth->attemptLogin('tidak_ada', 'YanPass123!', '127.0.0.1', 'PHPUnit');
+        self::assertFalse($unknown['ok']);
+        self::assertSame('invalid_credentials', $unknown['code'] ?? null);
+        self::assertArrayNotHasKey('user_id', $_SESSION);
 
         // 4 kali password salah tidak mengunci, percobaan ke-5 mengunci 10 menit (600 detik)
         for ($i = 1; $i <= 4; $i++) {
-            $fail = $auth->attemptLogin('yan_test', 'SalahPass', 'yanfaskes', '127.0.0.1', 'PHPUnit');
+            $fail = $auth->attemptLogin('yan_test', 'SalahPass', '127.0.0.1', 'PHPUnit');
             self::assertFalse($fail['ok']);
             self::assertSame('invalid_credentials', $fail['code'] ?? null);
+            self::assertSame('Username atau password salah.', $fail['error'] ?? null);
         }
 
-        $fifth = $auth->attemptLogin('yan_test', 'SalahPass', 'yanfaskes', '127.0.0.1', 'PHPUnit');
+        $fifth = $auth->attemptLogin('yan_test', 'SalahPass', '127.0.0.1', 'PHPUnit');
         self::assertFalse($fifth['ok']);
         self::assertSame('locked', $fifth['code'] ?? null);
         self::assertSame(600, $fifth['remaining_seconds'] ?? null);
         self::assertStringContainsString('10 menit', (string) ($fifth['error'] ?? ''));
+
+        // Password benar saat masih terkunci tetap ditolak & sesi tidak dibuka
+        $whileLocked = $auth->attemptLogin('yan_test', 'YanPass123!', '127.0.0.1', 'PHPUnit');
+        self::assertFalse($whileLocked['ok']);
+        self::assertSame('locked', $whileLocked['code'] ?? null);
+        self::assertArrayNotHasKey('user_id', $_SESSION);
 
         // Cek langsung di DB bahwa sisa kunci ~600 detik
         $lockedRow = $userModel->findByUsername('yan_test');
@@ -140,13 +153,105 @@ final class AuthServiceTest extends TestCase
         // Reset kunci agar bisa login sukses
         $userModel->resetPasswordAndUnlock($yanId, password_hash('YanPass123!', PASSWORD_DEFAULT));
 
-        $success = $auth->attemptLogin('yan_test', 'YanPass123!', 'yanfaskes', '127.0.0.1', 'PHPUnit');
+        $success = $auth->attemptLogin('yan_test', 'YanPass123!', '127.0.0.1', 'PHPUnit');
         self::assertTrue($success['ok']);
         self::assertSame('/yanfaskes', $success['redirect'] ?? null);
         self::assertSame($yanId, $_SESSION['user_id'] ?? null);
+        self::assertSame('yanfaskes', $_SESSION['divisi'] ?? null);
 
         $auth->logout('127.0.0.1');
         self::assertSame([], $_SESSION);
+    }
+
+    public function testLoginRedirectsEachRoleToItsOwnDashboardWithoutSelectingDivision(): void
+    {
+        $userModel = new User();
+        $session = new Session();
+        $auth = new AuthService($userModel, $session);
+
+        $expected = [
+            'admin' => '/admin/portal',
+            'pkp' => '/pkp',
+            'kepesertaan' => '/kepesertaan',
+            'yanfaskes' => '/yanfaskes',
+        ];
+
+        foreach ($expected as $divisi => $homeUrl) {
+            $uid = $userModel->create([
+                'username' => 'role_' . $divisi,
+                'nama' => 'Pengguna ' . $divisi,
+                'password_hash' => password_hash('RolePass123!', PASSWORD_DEFAULT),
+                'divisi' => $divisi,
+                'aktif' => 1,
+            ]);
+
+            $result = $auth->attemptLogin('role_' . $divisi, 'RolePass123!', '127.0.0.1', 'PHPUnit');
+
+            self::assertTrue($result['ok'], "Login {$divisi} harus berhasil tanpa memilih divisi");
+            self::assertSame($homeUrl, $result['redirect'] ?? null, "Redirect {$divisi} salah");
+            self::assertSame($uid, $_SESSION['user_id'] ?? null);
+            self::assertSame($divisi, $_SESSION['divisi'] ?? null);
+            self::assertSame($divisi, $_SESSION['divisi_key'] ?? null);
+            self::assertSame($divisi, $_SESSION['user']['divisi'] ?? null);
+            self::assertSame($divisi, $result['user']['divisi'] ?? null);
+
+            $auth->logout('127.0.0.1');
+            self::assertSame([], $_SESSION);
+        }
+    }
+
+    public function testLoginRejectsInactiveAccountAndUnknownAccountDivision(): void
+    {
+        $userModel = new User();
+        $session = new Session();
+        $auth = new AuthService($userModel, $session);
+
+        $userModel->create([
+            'username' => 'pkp_nonaktif',
+            'nama' => 'PKP Nonaktif',
+            'password_hash' => password_hash('PkpPass123!', PASSWORD_DEFAULT),
+            'divisi' => 'pkp',
+            'aktif' => 0,
+        ]);
+
+        // Akun nonaktif dengan password salah -> pesan generik (tanpa membocorkan status)
+        $inactiveWrong = $auth->attemptLogin('pkp_nonaktif', 'SalahPass', '127.0.0.1', 'PHPUnit');
+        self::assertFalse($inactiveWrong['ok']);
+        self::assertSame('invalid_credentials', $inactiveWrong['code'] ?? null);
+
+        // Akun nonaktif dengan password benar -> ditolak, sesi tidak dibuka
+        $inactive = $auth->attemptLogin('pkp_nonaktif', 'PkpPass123!', '127.0.0.1', 'PHPUnit');
+        self::assertFalse($inactive['ok']);
+        self::assertSame('inactive', $inactive['code'] ?? null);
+        self::assertStringContainsString('dinonaktifkan', (string) ($inactive['error'] ?? ''));
+        self::assertArrayNotHasKey('user_id', $_SESSION);
+
+        // Divisi akun tidak dikenali (nilai di luar ENUM disimpan sebagai '' bila mode strict mati)
+        $badId = $userModel->create([
+            'username' => 'divisi_rusak',
+            'nama' => 'Divisi Rusak',
+            'password_hash' => password_hash('RusakPass123!', PASSWORD_DEFAULT),
+            'divisi' => 'pkp',
+            'aktif' => 1,
+        ]);
+
+        $originalMode = (string) $this->pdo->query('SELECT @@SESSION.sql_mode')->fetchColumn();
+        $this->pdo->exec("SET SESSION sql_mode = ''");
+        $this->pdo->prepare('UPDATE users SET divisi = :divisi WHERE id = :id')
+            ->execute(['divisi' => 'tidak_dikenal', 'id' => $badId]);
+        $this->pdo->prepare('SET SESSION sql_mode = :mode')->execute(['mode' => $originalMode]);
+
+        $badRow = $userModel->findByUsername('divisi_rusak');
+        self::assertNotNull($badRow);
+        self::assertSame('', (string) ($badRow['divisi'] ?? ''));
+
+        $badDivision = $auth->attemptLogin('divisi_rusak', 'RusakPass123!', '127.0.0.1', 'PHPUnit');
+        self::assertFalse($badDivision['ok']);
+        self::assertSame('invalid_user_division', $badDivision['code'] ?? null);
+        self::assertStringContainsString('Divisi akun Anda tidak dikenali', (string) ($badDivision['error'] ?? ''));
+        self::assertArrayNotHasKey('redirect', $badDivision);
+        self::assertArrayNotHasKey('user_id', $_SESSION);
+        self::assertArrayNotHasKey('divisi', $_SESSION);
     }
 
     public function testSessionValidatorMiddlewareInvalidatesInactiveOrDeletedUser(): void
@@ -163,7 +268,7 @@ final class AuthServiceTest extends TestCase
             'aktif' => 1,
         ]);
 
-        $login = $auth->attemptLogin('kep_sess', 'KepPass123!', 'kepesertaan');
+        $login = $auth->attemptLogin('kep_sess', 'KepPass123!');
         self::assertTrue($login['ok']);
 
         $mw = new SessionValidatorMiddleware($userModel, $session);
@@ -181,7 +286,7 @@ final class AuthServiceTest extends TestCase
 
         // Aktifkan ulang, login lagi, lalu hapus user
         $this->pdo->prepare('UPDATE users SET aktif = 1 WHERE id = :id')->execute(['id' => $uid]);
-        $auth->attemptLogin('kep_sess', 'KepPass123!', 'kepesertaan');
+        $auth->attemptLogin('kep_sess', 'KepPass123!');
         self::assertSame($uid, $_SESSION['user_id'] ?? null);
 
         $userModel->deleteById($uid);

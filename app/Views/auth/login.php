@@ -2,17 +2,11 @@
 
 declare(strict_types=1);
 
-$divisions = is_array($divisions ?? null) ? $divisions : [];
-$selectedDivisi = (string) ($selectedDivisi ?? 'pkp');
-$hasExplicitDivision = (bool) ($hasExplicitDivision ?? false);
 $oldUsername = (string) ($oldUsername ?? '');
 $error = (string) ($error ?? '');
 $tablesReady = (bool) ($tablesReady ?? true);
 $needsSetup = (bool) ($needsSetup ?? false);
 $setupAvailable = (bool) ($setupAvailable ?? false);
-$activeLabel = $hasExplicitDivision && isset($divisions[$selectedDivisi])
-    ? (string) $divisions[$selectedDivisi]['label']
-    : 'Pilih level akses';
 ?>
 
 <div class="d-flex align-items-center justify-content-between gap-2 mb-3 flex-wrap">
@@ -22,12 +16,12 @@ $activeLabel = $hasExplicitDivision && isset($divisions[$selectedDivisi])
     </span>
     <span class="small fw-semibold text-muted d-inline-flex align-items-center gap-2">
         <span class="smv-live-dot" aria-hidden="true"></span>
-        <span id="smvLoginLiveLabel"><?= $e($activeLabel) ?></span>
+        <span>Akses sesuai akun</span>
     </span>
 </div>
 
 <h1 class="h4 fw-bold mb-1" style="color: var(--color-text-heading);">SIMONEV BPJS Kesehatan</h1>
-<p class="small text-muted mb-3">Masuk dengan akun Anda dan pilih level akses divisi.</p>
+<p class="small text-muted mb-3">Masuk dengan username dan password Anda. Anda akan diarahkan otomatis ke dashboard sesuai divisi akun.</p>
 
 <?php if ($error !== ''): ?>
     <div class="smv-alert smv-alert-danger mb-3" role="alert" aria-live="assertive">
@@ -86,7 +80,7 @@ $activeLabel = $hasExplicitDivision && isset($divisions[$selectedDivisi])
         </div>
     </div>
 
-    <div class="mb-3">
+    <div class="mb-4">
         <label class="smv-label" for="password">
             Password <span class="smv-req" aria-hidden="true">*</span>
         </label>
@@ -109,31 +103,6 @@ $activeLabel = $hasExplicitDivision && isset($divisions[$selectedDivisi])
                     aria-label="Tampilkan password">
                 <i class="fa-regular fa-eye" aria-hidden="true"></i>
             </button>
-        </div>
-    </div>
-
-    <div class="mb-4">
-        <label class="smv-label" for="divisi">
-            Level Akses <span class="smv-req" aria-hidden="true">*</span>
-        </label>
-        <div class="input-group">
-            <span class="input-group-text smv-input-group-text" aria-hidden="true">
-                <i class="fa-solid fa-layer-group"></i>
-            </span>
-            <select id="divisi"
-                    name="divisi"
-                    class="form-select"
-                    required
-                    data-msg-required="Silakan pilih level akses divisi.">
-                <option value="" disabled <?= $hasExplicitDivision ? '' : 'selected' ?>>Pilih level akses...</option>
-                <?php foreach ($divisions as $key => $info): ?>
-                    <option value="<?= $e($key) ?>"
-                            data-label="<?= $e($info['label'] ?? $key) ?>"
-                            <?= ($hasExplicitDivision && $key === $selectedDivisi) ? 'selected' : '' ?>>
-                        <?= $e($info['label'] ?? $key) ?> — <?= $e($info['desc'] ?? '') ?>
-                    </option>
-                <?php endforeach; ?>
-            </select>
         </div>
     </div>
 

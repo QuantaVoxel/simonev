@@ -218,6 +218,28 @@ final class CoreFrameworkTest extends TestCase
         $view->render('tidak_ada', [], null);
     }
 
+    public function testViewPropagatesLayoutSlotVariablesDefinedInChildTemplate(): void
+    {
+        file_put_contents(
+            $this->tmpViewsDir . '/layouts/shell.php',
+            '<header><h1><?= $e($pageTitle ?? "") ?></h1><div class="actions"><?= $pageActions ?? "" ?></div></header>'
+            . '<main><?= $content ?></main><?= $extraScripts ?? "" ?>'
+        );
+        file_put_contents(
+            $this->tmpViewsDir . '/daftar_contoh.php',
+            '<?php $pageTitle = "Daftar FKTP"; $pageActions = "<a href=\"/tambah\">Tambah FKTP</a>"; $extraScripts = "<script src=\"/app.js\"></script>"; ?>'
+            . '<section>Isi tabel</section>'
+        );
+
+        $view = new View($this->tmpViewsDir);
+        $rendered = $view->render('daftar_contoh', [], 'layouts/shell');
+
+        self::assertStringContainsString('<h1>Daftar FKTP</h1>', $rendered);
+        self::assertStringContainsString('<div class="actions"><a href="/tambah">Tambah FKTP</a></div>', $rendered);
+        self::assertStringContainsString('<section>Isi tabel</section>', $rendered);
+        self::assertStringContainsString('<script src="/app.js"></script>', $rendered);
+    }
+
     private function removeDirectory(string $dir): void
     {
         if (!is_dir($dir)) {

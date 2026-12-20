@@ -170,12 +170,12 @@ final class PkpBackendAndApiTest extends TestCase
         self::assertSame(401, $kicked->status());
         self::assertSame([], $_SESSION);
 
-        // 5. Admin diizinkan mengakses endpoint PKP
+        // 5. Admin ditolak mengakses endpoint API PKP (JSON 403)
         $this->loginSession($adminId, 'admin_pkp_test', 'Admin PKP', 'admin');
         $adminLoad = $app->handle($this->makeRequest('GET', '/pkp/api/load', query: ['module' => 'siblast']));
-        self::assertSame(200, $adminLoad->status());
+        self::assertSame(403, $adminLoad->status());
         $adminData = $this->decodeJson($adminLoad->content());
-        self::assertTrue($adminData['ok'] ?? false);
+        self::assertFalse($adminData['ok'] ?? true);
     }
 
     public function testImportServiceDeduplicationLimitAndNominalParsing(): void

@@ -136,14 +136,14 @@ final class PkpFrontendViewsTest extends TestCase
             self::assertSame(200, $app->handle($this->makeRequest('GET', $route))->status(), $route . ' harus 200 bagi PKP');
         }
 
-        // Admin diizinkan dan sidebar menyertakan pintasan Administrasi
+        // Admin ditolak (403) pada seluruh rute PKP dan diarahkan kembali ke /admin/portal
         $this->loginSession($adminId, 'adm_ui_test', 'Admin UI', 'admin');
         $adminPkp = $app->handle($this->makeRequest('GET', '/pkp'));
-        self::assertSame(200, $adminPkp->status());
-        self::assertStringContainsString('Kembali ke Portal Admin', $adminPkp->content());
-        self::assertSame(200, $app->handle($this->makeRequest('GET', '/pkp/rekap-bu'))->status());
-        self::assertSame(200, $app->handle($this->makeRequest('GET', '/pkp/rekap-pn'))->status());
-        self::assertSame(200, $app->handle($this->makeRequest('GET', '/pkp/lunas'))->status());
+        self::assertSame(403, $adminPkp->status());
+        self::assertStringContainsString('/admin/portal', $adminPkp->content());
+        self::assertSame(403, $app->handle($this->makeRequest('GET', '/pkp/rekap-bu'))->status());
+        self::assertSame(403, $app->handle($this->makeRequest('GET', '/pkp/rekap-pn'))->status());
+        self::assertSame(403, $app->handle($this->makeRequest('GET', '/pkp/lunas'))->status());
     }
 
     public function testPkpLandingAndThreeSubModuleWorkspacesRenderAppShellAndLocalAssets(): void

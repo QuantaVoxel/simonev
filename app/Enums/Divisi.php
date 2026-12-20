@@ -56,7 +56,7 @@ enum Divisi: string
     public function description(): string
     {
         return match ($this) {
-            self::Admin => 'Kelola pengguna, pengaturan & seluruh modul',
+            self::Admin => 'Kelola pengguna, pengaturan & backup database',
             self::Pkp => 'SiBlast: pesan & penagihan peserta',
             self::Kepesertaan => 'Rekonsiliasi PDTT & master badan usaha',
             self::Yanfaskes => 'Rekredensialing FKTP, FKRTL & Penunjang',

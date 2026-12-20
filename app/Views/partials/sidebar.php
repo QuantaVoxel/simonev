@@ -22,19 +22,8 @@ if ($scriptDir !== '/' && $scriptDir !== '.' && $scriptDir !== '' && str_starts_
     $requestPath = substr($requestPath, strlen($scriptDir)) ?: '/';
 }
 
-// Tentukan konteks modul aktif (admin dapat membuka modul divisi lain)
+// Tentukan konteks modul aktif sesuai divisi pengguna
 $contextDivisi = $activeDivisi ?? $userDivisi;
-if ($userDivisi === 'admin') {
-    if (str_starts_with($requestPath, '/pkp')) {
-        $contextDivisi = 'pkp';
-    } elseif (str_starts_with($requestPath, '/kepesertaan')) {
-        $contextDivisi = 'kepesertaan';
-    } elseif (str_starts_with($requestPath, '/yanfaskes')) {
-        $contextDivisi = 'yanfaskes';
-    } else {
-        $contextDivisi = 'admin';
-    }
-}
 
 $menusByDivisi = [
     'admin' => [
@@ -43,11 +32,6 @@ $menusByDivisi = [
             ['label' => 'Kelola Pengguna', 'path' => '/admin/pengguna', 'icon' => 'fa-solid fa-users-gear'],
             ['label' => 'Pengaturan', 'path' => '/admin/pengaturan', 'icon' => 'fa-solid fa-sliders'],
             ['label' => 'Backup Database', 'path' => '/admin/backup', 'icon' => 'fa-solid fa-database'],
-        ],
-        'Modul Divisi' => [
-            ['label' => 'PKP — SiBlast', 'path' => '/pkp', 'icon' => 'fa-solid fa-paper-plane'],
-            ['label' => 'Kepesertaan — PDTT', 'path' => '/kepesertaan', 'icon' => 'fa-solid fa-building-user'],
-            ['label' => 'Yanfaskes — Rekredensialing', 'path' => '/yanfaskes', 'icon' => 'fa-solid fa-hospital'],
         ],
         'Akun Saya' => [
             ['label' => 'Ganti Password', 'path' => '/akun', 'icon' => 'fa-solid fa-key'],
@@ -110,16 +94,6 @@ $menusByDivisi = [
 ];
 
 $groups = $menusByDivisi[$contextDivisi] ?? $menusByDivisi['admin'];
-
-// Jika admin sedang membuka modul divisi, tambahkan pintasan Administrasi di atas
-if ($userDivisi === 'admin' && $contextDivisi !== 'admin') {
-    $groups = array_merge([
-        'Administrasi' => [
-            ['label' => 'Kembali ke Portal Admin', 'path' => '/admin/portal', 'icon' => 'fa-solid fa-arrow-left'],
-            ['label' => 'Kelola Pengguna', 'path' => '/admin/pengguna', 'icon' => 'fa-solid fa-users-gear'],
-        ],
-    ], $groups);
-}
 
 $divisionLabels = [
     'admin' => 'Administrator',

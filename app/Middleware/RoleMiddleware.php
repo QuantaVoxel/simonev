@@ -45,9 +45,8 @@ final class RoleMiddleware implements MiddlewareInterface
 
         $userDivisi = strtolower((string) ($this->session->get('divisi_key') ?? $this->session->get('divisi') ?? ''));
 
-        // Administrator memiliki akses penuh ke seluruh divisi dan area admin
-        $isAllowed = $userDivisi === Divisi::Admin->value
-            || ($userDivisi !== '' && in_array($userDivisi, $this->allowedRoles, true));
+        // Pengecekan peran secara ketat berdasarkan daftar allowedRoles pada rute
+        $isAllowed = $userDivisi !== '' && in_array($userDivisi, $this->allowedRoles, true);
 
         if (!$isAllowed) {
             if ($request->expectsJson()) {

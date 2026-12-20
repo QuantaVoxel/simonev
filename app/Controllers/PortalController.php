@@ -52,39 +52,6 @@ final class PortalController extends Controller
 
         $modules = [
             [
-                'key' => 'pkp',
-                'title' => 'PKP — SiBlast',
-                'description' => 'Penagihan peserta, pesan SiBlast-WE, AutoDebit, REHAB, dan rekap PPU BU/PN.',
-                'url' => '/pkp',
-                'icon' => 'fa-solid fa-paper-plane',
-                'active_users' => (int) ($byDivisi['pkp']['aktif'] ?? 0),
-                'status_label' => 'Aktif',
-                'status_class' => 'smv-badge-success',
-                'meta' => ((int) ($byDivisi['pkp']['aktif'] ?? 0)) . ' akun aktif',
-            ],
-            [
-                'key' => 'kepesertaan',
-                'title' => 'Kepesertaan — PDTT',
-                'description' => 'Master Badan Usaha, Sub Unit, rekonsiliasi PDTT (VLOOKUP), dan cetak Excel BAR.',
-                'url' => '/kepesertaan',
-                'icon' => 'fa-solid fa-building-user',
-                'active_users' => (int) ($byDivisi['kepesertaan']['aktif'] ?? 0),
-                'status_label' => 'Aktif',
-                'status_class' => 'smv-badge-success',
-                'meta' => ((int) ($byDivisi['kepesertaan']['aktif'] ?? 0)) . ' akun aktif',
-            ],
-            [
-                'key' => 'yanfaskes',
-                'title' => 'Yanfaskes — Rekredensialing',
-                'description' => 'Checklist FKTP, FKRTL, Penunjang (Apotek/Lab/Optik), berkas, dan ekspor CSV/ZIP.',
-                'url' => '/yanfaskes',
-                'icon' => 'fa-solid fa-hospital',
-                'active_users' => (int) ($byDivisi['yanfaskes']['aktif'] ?? 0),
-                'status_label' => 'Aktif',
-                'status_class' => 'smv-badge-success',
-                'meta' => ((int) ($byDivisi['yanfaskes']['aktif'] ?? 0)) . ' akun aktif',
-            ],
-            [
                 'key' => 'admin',
                 'title' => 'Kelola Pengguna',
                 'description' => 'Tambah akun pegawai per divisi, edit profil, nonaktifkan akses, dan reset password.',
@@ -123,7 +90,7 @@ final class PortalController extends Controller
 
         return $this->view('portal/index', [
             'pageTitle' => 'Portal Admin',
-            'pageSubtitle' => 'Ringkasan akun, pintu masuk modul divisi, dan status lingkungan aplikasi.',
+            'pageSubtitle' => 'Ringkasan akun, administrasi sistem, dan status lingkungan aplikasi.',
             'breadcrumbs' => ['Administrasi' => null, 'Portal Admin' => null],
             'activeDivisi' => 'admin',
             'namaAdmin' => $namaAdmin,

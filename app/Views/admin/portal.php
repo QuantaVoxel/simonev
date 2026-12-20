@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 $pageTitle = $pageTitle ?? 'Portal Admin';
-$pageSubtitle = $pageSubtitle ?? 'Ringkasan sistem, pintasan modul divisi, dan administrasi pengguna.';
+$pageSubtitle = $pageSubtitle ?? 'Ringkasan sistem, administrasi pengguna, pengaturan, dan backup database.';
 $breadcrumbs = $breadcrumbs ?? ['Administrasi' => null, 'Portal Admin' => null];
 $activeDivisi = 'admin';
 $nama = (string) ($_SESSION['nama'] ?? 'Administrator');
@@ -19,25 +19,25 @@ $nama = (string) ($_SESSION['nama'] ?? 'Administrator');
     </div>
     <div class="smv-card-body">
         <p class="text-muted mb-4">
-            Autentikasi dan fondasi keamanan aktif. Pilih salah satu modul divisi atau buka pengaturan akun Anda di bawah ini.
+            Autentikasi dan fondasi keamanan aktif. Pilih menu administrasi atau buka pengaturan akun Anda di bawah ini.
         </p>
         <div class="row g-3">
             <div class="col-md-4">
-                <a href="<?= $e($url('/pkp')) ?>" class="smv-mod-card is-pkp text-decoration-none d-block p-3 border rounded-3">
-                    <div class="fw-bold mb-1">PKP — SiBlast</div>
-                    <div class="small text-muted">Penagihan peserta &amp; rekap PPU BU/PN</div>
+                <a href="<?= $e($url('/pengguna')) ?>" class="smv-mod-card is-admin text-decoration-none d-block p-3 border rounded-3">
+                    <div class="fw-bold mb-1">Kelola Pengguna</div>
+                    <div class="small text-muted">Tambah akun, ubah divisi &amp; reset password</div>
                 </a>
             </div>
             <div class="col-md-4">
-                <a href="<?= $e($url('/kepesertaan')) ?>" class="smv-mod-card is-kepesertaan text-decoration-none d-block p-3 border rounded-3">
-                    <div class="fw-bold mb-1">Kepesertaan — PDTT</div>
-                    <div class="small text-muted">Master Badan Usaha &amp; rekonsiliasi PDTT</div>
+                <a href="<?= $e($url('/pengaturan')) ?>" class="smv-mod-card is-admin text-decoration-none d-block p-3 border rounded-3">
+                    <div class="fw-bold mb-1">Pengaturan Iuran &amp; BAR</div>
+                    <div class="small text-muted">UMK, batas atas upah, tarif iuran &amp; header BAR</div>
                 </a>
             </div>
             <div class="col-md-4">
-                <a href="<?= $e($url('/yanfaskes')) ?>" class="smv-mod-card is-yanfaskes text-decoration-none d-block p-3 border rounded-3">
-                    <div class="fw-bold mb-1">Yanfaskes — Rekredensialing</div>
-                    <div class="small text-muted">Checklist FKTP, FKRTL &amp; Faskes Penunjang</div>
+                <a href="<?= $e($url('/admin/backup')) ?>" class="smv-mod-card is-admin text-decoration-none d-block p-3 border rounded-3">
+                    <div class="fw-bold mb-1">Backup Database &amp; Lampiran</div>
+                    <div class="small text-muted">Unduh arsip ZIP SQL &amp; lampiran sistem</div>
                 </a>
             </div>
         </div>

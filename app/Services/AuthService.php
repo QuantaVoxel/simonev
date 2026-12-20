@@ -158,7 +158,7 @@ final class AuthService
             ];
         }
 
-        if ($userDivisi !== Divisi::Admin && $userDivisi !== $selected) {
+        if ($userDivisi !== $selected) {
             $this->safeLogWarning('Login ditolak: level akses divisi tidak cocok', [
                 'username' => $cleanUsername,
                 'user_divisi' => $userDivisi->value,
@@ -197,9 +197,7 @@ final class AuthService
         $this->session->set('unit_kerja', $sessionUser['unit_kerja']);
         $this->session->set('user', $sessionUser);
 
-        $redirectTarget = ($userDivisi === Divisi::Admin && $selected === Divisi::Admin)
-            ? Divisi::Admin->homeUrl()
-            : $selected->homeUrl();
+        $redirectTarget = $selected->homeUrl();
 
         $this->safeLogInfo('Login berhasil', [
             'user_id' => $userId,

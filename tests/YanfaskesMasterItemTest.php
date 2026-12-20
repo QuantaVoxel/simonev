@@ -121,12 +121,12 @@ final class YanfaskesMasterItemTest extends TestCase
         $this->loginAs($app, 'pkp_user', 'Secret123!', 'pkp');
         self::assertSame(403, $app->handle($this->makeRequest('GET', '/yanfaskes/master-item'))->status());
 
-        // Admin -> 200
+        // Admin -> 403
         $_SESSION = [];
         $this->loginAs($app, 'admin_user', 'Secret123!', 'admin');
         $adminRes = $app->handle($this->makeRequest('GET', '/yanfaskes/master-item'));
-        self::assertSame(200, $adminRes->status());
-        self::assertStringContainsString('Master Butir Pemeriksaan FKTP', $adminRes->content());
+        self::assertSame(403, $adminRes->status());
+        self::assertStringContainsString('/admin/portal', $adminRes->content());
 
         // Yanfaskes -> 200 + tampil per kelompok
         $_SESSION = [];

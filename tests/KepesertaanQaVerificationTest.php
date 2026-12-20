@@ -255,15 +255,14 @@ final class KepesertaanQaVerificationTest extends TestCase
             }
         }
 
-        // Admin diizinkan masuk ke halaman utama Kepesertaan dan sidebar menyertakan pintasan Admin
+        // Admin ditolak 403 pada seluruh rute Kepesertaan dan diarahkan kembali ke /admin/portal
         $this->loginAs($this->adminUserId, 'qa_adm', 'QA Admin', 'admin');
         $admDash = $app->handle($this->makeRequest('GET', '/kepesertaan'));
-        self::assertSame(200, $admDash->status());
-        self::assertStringContainsString('Kembali ke Portal Admin', $admDash->content());
-        self::assertStringContainsString('Administrator (akses semua modul)', $admDash->content());
-        self::assertSame(200, $app->handle($this->makeRequest('GET', '/kepesertaan/badan-usaha'))->status());
-        self::assertSame(200, $app->handle($this->makeRequest('GET', '/kepesertaan/rekonsiliasi'))->status());
-        self::assertSame(200, $app->handle($this->makeRequest('GET', '/kepesertaan/panduan'))->status());
+        self::assertSame(403, $admDash->status());
+        self::assertStringContainsString('/admin/portal', $admDash->content());
+        self::assertSame(403, $app->handle($this->makeRequest('GET', '/kepesertaan/badan-usaha'))->status());
+        self::assertSame(403, $app->handle($this->makeRequest('GET', '/kepesertaan/rekonsiliasi'))->status());
+        self::assertSame(403, $app->handle($this->makeRequest('GET', '/kepesertaan/panduan'))->status());
     }
 
     public function testCsrfReturns419ForJsonAnd403ForHtmlOnAllMutatingKepesertaanEndpoints(): void

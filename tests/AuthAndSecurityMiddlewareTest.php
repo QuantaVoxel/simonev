@@ -350,6 +350,16 @@ final class AuthAndSecurityMiddlewareTest extends TestCase
         self::assertSame(302, $logoutRes->status());
         self::assertArrayNotHasKey('user_id', $_SESSION);
 
+        // Login sebagai admin dengan memilih divisi lain ditolak
+        $wrongAdminDiv = $app->handle($this->makeRequest('POST', '/login', post: [
+            '_csrf' => Csrf::token(),
+            'username' => 'admin_u',
+            'password' => 'AdminPass123!',
+            'divisi' => 'pkp',
+        ]));
+        self::assertSame(422, $wrongAdminDiv->status());
+        self::assertStringContainsString('tidak terdaftar pada divisi', $wrongAdminDiv->content());
+
         $loginAdminToken = Csrf::token();
         $adminLogin = $app->handle($this->makeRequest('POST', '/login', post: [
             '_csrf' => $loginAdminToken,
@@ -360,12 +370,42 @@ final class AuthAndSecurityMiddlewareTest extends TestCase
         self::assertSame(302, $adminLogin->status());
         self::assertStringEndsWith('/admin/portal', (string) ($adminLogin->headers()['Location'] ?? ''));
 
-        // Admin dapat membuka portal & seluruh divisi
-        self::assertSame(200, $app->handle($this->makeRequest('GET', '/portal'))->status());
-        self::assertSame(200, $app->handle($this->makeRequest('GET', '/admin/portal'))->status());
-        self::assertSame(200, $app->handle($this->makeRequest('GET', '/pkp'))->status());
-        self::assertSame(200, $app->handle($this->makeRequest('GET', '/kepesertaan'))->status());
-        self::assertSame(200, $app->handle($this->makeRequest('GET', '/yanfaskes'))->status());
+        // Admin tetap dapat membuka portal, area admin, dan akun pribadi
+        $portalRes = $app->handle($this->makeRequest('GET', '/portal'));
+        self::assertSame(200, $portalRes->status());
+        $adminPortalRes = $app->handle($this->makeRequest('GET', '/admin/portal'));
+        self::assertSame(200, $adminPortalRes->status());
+        self::assertSame(200, $app->handle($this->makeRequest('GET', '/pengguna'))->status());
+        self::assertSame(200, $app->handle($this->makeRequest('GET', '/pengaturan'))->status());
+        self::assertSame(200, $app->handle($this->makeRequest('GET', '/admin/backup'))->status());
+        self::assertSame(200, $app->handle($this->makeRequest('GET', '/akun'))->status());
+
+        // Portal Admin & sidebar tidak memuat tautan modul divisi
+        foreach ([$portalRes->content(), $adminPortalRes->content()] as $portalHtml) {
+            self::assertStringNotContainsString('href="/pkp"', $portalHtml);
+            self::assertStringNotContainsString('href="/kepesertaan"', $portalHtml);
+            self::assertStringNotContainsString('href="/yanfaskes"', $portalHtml);
+            self::assertStringNotContainsString('Modul Divisi', $portalHtml);
+        }
+
+        // Admin ditolak (403 HTML dengan link kembali ke /admin/portal) pada semua modul divisi lain
+        foreach (['/pkp', '/kepesertaan', '/yanfaskes', '/yanfaskes/master-item'] as $divRoute) {
+            $denied = $app->handle($this->makeRequest('GET', $divRoute));
+            self::assertSame(403, $denied->status(), "Admin harus ditolak 403 pada {$divRoute}");
+            self::assertStringContainsString('Akses Ditolak', $denied->content());
+            self::assertStringContainsString('/admin/portal', $denied->content());
+        }
+
+        // Admin ditolak dengan JSON 403 pada API JSON divisi lain
+        $deniedApi = $app->handle($this->makeRequest(
+            'GET',
+            '/pkp/api/load',
+            server: ['HTTP_ACCEPT' => 'application/json']
+        ));
+        self::assertSame(403, $deniedApi->status());
+        $deniedJson = json_decode($deniedApi->content(), true);
+        self::assertIsArray($deniedJson);
+        self::assertFalse((bool) ($deniedJson['ok'] ?? true));
     }
 
     public function testAccountChangePasswordAndCsrfProtection(): void

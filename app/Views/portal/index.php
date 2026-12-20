@@ -36,7 +36,7 @@ $initials = static function (string $name): string {
         <div>
             <h2 class="h5 fw-bold mb-1">Selamat datang, <?= $e($namaAdmin ?? 'Administrator') ?></h2>
             <p class="text-muted mb-0">
-                Portal admin SIMONEV BPJS Cabang Makassar. Pilih modul divisi atau kelola akun dan pengaturan sistem.
+                Portal admin SIMONEV BPJS Cabang Makassar. Kelola akun pengguna, pengaturan sistem, dan backup database.
             </p>
         </div>
         <div class="d-flex flex-wrap gap-2">
@@ -90,7 +90,7 @@ $initials = static function (string $name): string {
 </div>
 
 <div class="d-flex align-items-center justify-content-between mb-3">
-    <h2 class="h6 fw-bold mb-0">Pintu Masuk Modul &amp; Administrasi</h2>
+    <h2 class="h6 fw-bold mb-0">Menu Administrasi</h2>
 </div>
 
 <div class="row g-3 mb-4">

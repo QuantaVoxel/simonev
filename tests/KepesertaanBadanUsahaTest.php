@@ -138,17 +138,18 @@ final class KepesertaanBadanUsahaTest extends TestCase
         $denyRes = $app->handle($this->makeRequest('GET', '/kepesertaan/badan-usaha'));
         self::assertSame(403, $denyRes->status());
 
-        // Admin -> 200
+        // Admin -> 403
         $adminId = $userModel->create([
-            'username' => 'admin_kep_ok',
+            'username' => 'admin_kep_deny',
             'nama' => 'Admin Kep',
             'password_hash' => password_hash('SecretPass123!', PASSWORD_DEFAULT),
             'divisi' => 'admin',
             'aktif' => 1,
         ]);
-        $this->loginAs($adminId, 'admin_kep_ok', 'Admin Kep', 'admin');
+        $this->loginAs($adminId, 'admin_kep_deny', 'Admin Kep', 'admin');
         $adminRes = $app->handle($this->makeRequest('GET', '/kepesertaan/badan-usaha'));
-        self::assertSame(200, $adminRes->status());
+        self::assertSame(403, $adminRes->status());
+        self::assertStringContainsString('/admin/portal', $adminRes->content());
 
         // Kepesertaan aktif -> 200, lalu nonaktif -> 302 login (SEC-02)
         $this->loginAs($this->kepUserId, 'staf_kep_test', 'Staf Kepesertaan', 'kepesertaan');

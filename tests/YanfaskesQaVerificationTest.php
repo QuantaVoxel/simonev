@@ -322,8 +322,9 @@ final class YanfaskesQaVerificationTest extends TestCase
 
         $_SESSION = [];
         $this->loginAs($app, 'qa_admin_yan', 'Secret123!', 'admin');
-        self::assertSame(200, $app->handle($this->makeRequest('GET', '/yanfaskes/berkas/' . $fktpBerkasId))->status());
-        self::assertSame(200, $app->handle($this->makeRequest('GET', '/yanfaskes/penunjang/berkas/' . $pjBerkasId))->status());
+        self::assertSame(403, $app->handle($this->makeRequest('GET', '/yanfaskes'))->status());
+        self::assertSame(403, $app->handle($this->makeRequest('GET', '/yanfaskes/berkas/' . $fktpBerkasId))->status());
+        self::assertSame(403, $app->handle($this->makeRequest('GET', '/yanfaskes/penunjang/berkas/' . $pjBerkasId))->status());
     }
 
     public function testSec03ImportDelimitersAndExportPayloadsInCsvAndZip(): void

@@ -84,4 +84,20 @@ final class MessageLog extends Model
 
         return $stmt->fetchAll();
     }
+
+    /**
+     * Menghitung jumlah pengiriman email dalam rentang detik terakhir untuk pembatasan laju (rate limit).
+     */
+    public function countRecentEmailsSent(int $windowSeconds = 60): int
+    {
+        $safeWindow = max(1, min(3600, $windowSeconds));
+        $stmt = $this->db()->prepare(
+            'SELECT COUNT(*) FROM message_log '
+            . "WHERE channel = 'email' AND created_at >= DATE_SUB(NOW(), INTERVAL :window SECOND)"
+        );
+        $stmt->bindValue(':window', $safeWindow, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return (int) $stmt->fetchColumn();
+    }
 }

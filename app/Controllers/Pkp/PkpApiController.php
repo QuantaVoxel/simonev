@@ -17,6 +17,7 @@ use App\Models\PkpRekapBu;
 use App\Models\RekapPn;
 use App\Services\PkpBlastService;
 use App\Services\PkpImportService;
+use App\Services\PkpMailService;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -28,6 +29,7 @@ final class PkpApiController extends Controller
     private readonly RekapPn $rekapPn;
     private readonly MessageTemplate $templates;
     private readonly PkpImportService $importService;
+    private readonly PkpMailService $mailService;
     private readonly PkpBlastService $blastService;
 
     public function __construct(
@@ -40,6 +42,7 @@ final class PkpApiController extends Controller
         ?MessageTemplate $templates = null,
         ?PkpImportService $importService = null,
         ?PkpBlastService $blastService = null,
+        ?PkpMailService $mailService = null,
     ) {
         parent::__construct($view, $session);
         $this->participants = $participants ?? new Participant();
@@ -48,10 +51,14 @@ final class PkpApiController extends Controller
         $this->rekapPn = $rekapPn ?? new RekapPn();
         $this->templates = $templates ?? new MessageTemplate();
         $this->importService = $importService ?? new PkpImportService($this->participants);
+        $this->mailService = $mailService ?? new PkpMailService();
         $this->blastService = $blastService ?? new PkpBlastService(
             $this->participants,
             $this->officers,
             $this->rekapBu,
+            null,
+            $this->templates,
+            $this->mailService,
         );
     }
 
@@ -65,6 +72,7 @@ final class PkpApiController extends Controller
             'import' => $this->requirePost($request, fn (): Response => $this->import($request)),
             'payment' => $this->requirePost($request, fn (): Response => $this->payment($request)),
             'mark_sent' => $this->requirePost($request, fn (): Response => $this->markSent($request)),
+            'send_email' => $this->requirePost($request, fn (): Response => $this->sendEmail($request)),
             'officer_update' => $this->requirePost($request, fn (): Response => $this->officerUpdate($request)),
             'pn_update' => $this->requirePost($request, fn (): Response => $this->pnUpdate($request)),
             'template_save' => $this->requirePost($request, fn (): Response => $this->templateSave($request)),
@@ -99,6 +107,7 @@ final class PkpApiController extends Controller
                 'tahun' => $tahun,
                 'bulan' => $bulan,
             ],
+            'mailEnabled' => $this->mailService->isEnabled(),
             'participants' => $this->participants->listByModule($module),
             'officers' => $this->rekapBu->listByPeriod($tahun, $bulan),
             'pn' => $this->rekapPn->getByPeriod($tahun, $bulan),
@@ -199,6 +208,58 @@ final class PkpApiController extends Controller
             'statusPesan' => $result['statusPesan'],
             'logId' => $result['logId'],
             'officerId' => $result['officerId'],
+            'periode' => [
+                'tahun' => $result['tahun'],
+                'bulan' => $result['bulan'],
+            ],
+        ]);
+    }
+
+    private function sendEmail(Request $request): Response
+    {
+        $module = $this->resolveModule($request->input('module', 'siblast'));
+        if ($module === null) {
+            return $this->json(['ok' => false, 'error' => 'Modul PKP tidak dikenal.'], 422);
+        }
+
+        $periode = $this->resolvePeriod($request);
+        if ($periode === null) {
+            return $this->json(['ok' => false, 'error' => 'Periode tahun atau bulan tidak valid.'], 422);
+        }
+
+        $id = (int) $request->input('id', 0);
+        $rawOfficerId = $request->input('officerId', $request->input('officer_id', 0));
+        $officerId = is_numeric($rawOfficerId) ? (int) $rawOfficerId : 0;
+        $rawTemplate = $request->input('template');
+        $templateOverride = is_string($rawTemplate) ? $rawTemplate : null;
+
+        try {
+            $result = $this->blastService->sendEmail(
+                $module,
+                $id,
+                $officerId > 0 ? $officerId : null,
+                $this->currentUserId(),
+                $periode[0],
+                $periode[1],
+                $templateOverride
+            );
+        } catch (InvalidArgumentException $e) {
+            return $this->json(['ok' => false, 'error' => $e->getMessage()], 422);
+        } catch (RuntimeException $e) {
+            $code = $e->getCode();
+            $status = in_array($code, [404, 429, 502], true) ? $code : 500;
+            return $this->json(['ok' => false, 'error' => $e->getMessage()], $status);
+        }
+
+        return $this->json([
+            'ok' => true,
+            'id' => $result['id'],
+            'module' => $result['module'],
+            'channel' => $result['channel'],
+            'statusPesan' => $result['statusPesan'],
+            'logId' => $result['logId'],
+            'officerId' => $result['officerId'],
+            'recipientEmail' => $result['recipientEmail'],
             'periode' => [
                 'tahun' => $result['tahun'],
                 'bulan' => $result['bulan'],

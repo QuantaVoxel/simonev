@@ -16,6 +16,7 @@ $workspaceConfig = [
         'bulan' => (int) ($periodeBulan ?? date('n')),
     ],
     'emailSubjectPrefix' => $moduleMeta['emailSubjectPrefix'] ?? 'Informasi BPJS Kesehatan - ',
+    'mailEnabled' => (bool) ($mailEnabled ?? false),
     'defaultTemplates' => $defaultTemplates ?? [],
     'pageSize' => 25,
 ];

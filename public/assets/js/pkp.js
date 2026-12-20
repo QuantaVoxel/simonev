@@ -354,6 +354,7 @@
         };
         const defaultTemplates = config.defaultTemplates || {};
         const emailSubjectPrefix = String(config.emailSubjectPrefix || 'Informasi BPJS Kesehatan - ');
+        let mailEnabled = Boolean(config.mailEnabled);
         const pageSize = Math.max(1, Number(config.pageSize) || 25);
 
         let dataStore = [];
@@ -934,6 +935,10 @@
                     defaults: defaultTemplates,
                 }, 'POST');
 
+                if (typeof result.mailEnabled === 'boolean') {
+                    mailEnabled = result.mailEnabled;
+                }
+
                 dataStore = Array.isArray(result.participants)
                     ? result.participants.map(function (x) {
                         return Object.assign({}, x, {
@@ -1312,6 +1317,30 @@
             const tpl = (templateTextarea && editorContainer && !editorContainer.classList.contains('d-none'))
                 ? templateTextarea.value
                 : (activeTemplates[currentModule] || '');
+
+            if (mailEnabled) {
+                window.SMV.setLoading(btn, true, 'Mengirim...');
+                try {
+                    const officerId = officerSelect ? (Number(officerSelect.value) || 0) : 0;
+                    const res = await window.SMV.fetchJson(apiUrl('send_email'), {
+                        module: currentModule,
+                        id: item.id,
+                        officerId: officerId,
+                        tahun: periode.tahun,
+                        bulan: periode.bulan,
+                        template: tpl,
+                    }, 'POST');
+                    item.statusPesan = (res && res.statusPesan) || 'Terkirim';
+                    applyFilters(false);
+                    showToast('success', 'Email pengingat berhasil dikirim ke ' + emailAddr + '.');
+                } catch (err) {
+                    showToast('danger', err && err.message ? err.message : 'Gagal mengirim Email via SMTP.');
+                } finally {
+                    window.SMV.setLoading(btn, false);
+                }
+                return;
+            }
+
             const subject = emailSubjectPrefix + String(item.namaPeserta || '');
             const body = generateMessageText(tpl, item).replace(/\*/g, '');
             const mailtoUrl = 'mailto:' + encodeURI(emailAddr)

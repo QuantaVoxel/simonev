@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers\Pkp;
 
+use App\Core\Config;
 use App\Core\Controller;
 use App\Core\Request;
 use App\Core\Response;
@@ -278,6 +279,7 @@ final class PkpController extends Controller
             'moduleLabel' => $module->fullLabel(),
             'moduleMeta' => $meta,
             'defaultTemplates' => self::defaultTemplates(),
+            'mailEnabled' => (bool) Config::get('mail.enabled', false),
             'periodeTahun' => (int) date('Y'),
             'periodeBulan' => (int) date('n'),
         ]);

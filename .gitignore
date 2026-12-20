@@ -28,3 +28,4 @@ storage/backups/*
 .mcp.json
 .DS_Store
 Thumbs.db
+docs/simonev-bpjs-old

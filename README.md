@@ -146,7 +146,7 @@ simonev-bpjs/
 
 | Divisi | Rute Utama | Keterangan |
 | :--- | :--- | :--- |
-| `admin` | `/portal`, `/pengguna`, `/pengaturan`, `/admin/backup` + seluruh modul divisi | Akses penuh lintas divisi (alias `/admin/portal`, `/admin/pengguna`, `/admin/pengaturan`, `/backup`) |
+| `admin` | `/portal`, `/pengguna`, `/pengaturan`, `/admin/backup` | Khusus administrasi sistem: Portal Admin, Kelola Pengguna, Pengaturan Aplikasi, dan Backup Database (alias `/admin/portal`, `/admin/pengguna`, `/admin/pengaturan`, `/backup`). Akses ke modul divisi lain (`pkp`, `kepesertaan`, `yanfaskes`) ditolak dengan HTTP 403. |
 | `pkp` | `/pkp`, `/pkp/rekap-bu`, `/pkp/rekap-pn`, `/pkp/lunas`, `/pkp/api/*` | Khusus modul PKP (SiBlast) |
 | `kepesertaan` | `/kepesertaan`, `/kepesertaan/badan-usaha`, `/kepesertaan/rekonsiliasi`, `/kepesertaan/rekonsiliasi/cetak-excel`, `/kepesertaan/panduan` | Khusus modul Kepesertaan (PDTT) |
 | `yanfaskes` | `/yanfaskes`, `/yanfaskes/rekap`, `/yanfaskes/daftar`, `/yanfaskes/penunjang`, `/yanfaskes/import`, `/yanfaskes/export`, `/yanfaskes/master-item` | Khusus modul Yanfaskes (Rekredensialing) |

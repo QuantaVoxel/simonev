@@ -59,7 +59,7 @@ SIMONEV BPJS awalnya dikembangkan dalam konteks **proyek magang / kerja praktik 
 
 | Peran / Persona | Kode `divisi` | Deskripsi & Tanggung Jawab Utama | Halaman Awal (*Home*) |
 | --- | --- | --- | --- |
-| **Administrator** | `admin` | Pengelola sistem penuh. Mengakses portal ringkasan, mengelola seluruh akun pengguna (tambah, ubah, reset password, aktif/nonaktifkan, hapus), mengubah pengaturan iuran & template judul/penandatangan BAR, serta memiliki akses penuh masuk ke seluruh modul divisi (PKP, Kepesertaan, Yanfaskes). | Portal Admin (`/portal`) |
+| **Administrator** | `admin` | Pengelola administrasi sistem. Mengakses Portal Admin, mengelola seluruh akun pengguna (tambah, ubah, reset password, aktif/nonaktifkan, hapus), mengubah pengaturan iuran & template judul/penandatangan BAR, serta mengelola Backup Database. Tidak memiliki akses masuk ke modul divisi lain (PKP, Kepesertaan, Yanfaskes; ditolak HTTP 403). | Portal Admin (`/portal`) |
 | **Petugas PKP** | `pkp` | Staf/PIC telekolekting divisi PKP. Mengimpor atau menambah data peserta menunggak pada 3 sub-modul (SiBlast-WE, AutoDebit, REHAB), menyunting template pesan, mengirim pengingat via WhatsApp/Email, mencatat status pembayaran (Lunas/Belum Lunas), dan memperbarui rekap capaian PPU BU & PPU PN. | Beranda PKP (`/pkp`) |
 | **Petugas Kepesertaan** | `kepesertaan` | Staf divisi Kepesertaan (memiliki atribut kepegawaian opsional `id_petugas` dan `unit_kerja`). Mengelola Master Data Badan Usaha (termasuk NIB, NPWP, dan Sub Unit), menjalankan pencocokan NIK massal (VLOOKUP Excel) lintas bulan, mengelola Berita Acara Rekonsiliasi (BAR) per tahun, dan mencetak Excel BAR. | Dashboard Kepesertaan (`/kepesertaan`) |
 | **Petugas Yanfaskes** | `yanfaskes` | Staf divisi Yanfaskes. Memantau rekredensialing FKTP, FKRTL (Bagian A–E), dan Faskes Penunjang (Apotek, Lab, Optik) per tahun, mengisi checklist kelengkapan, mengunggah/mengelola berkas lampiran per butir, menyalin daftar faskes antar tahun, serta melakukan import/export CSV dan paket ZIP. | Dashboard Yanfaskes (`/yanfaskes`) |
@@ -74,18 +74,18 @@ Keterangan: **Penuh** = Lihat, Tambah, Ubah, Hapus/Eksekusi; **Baca** = Lihat/Un
 | **Setup Admin Pertama** (saat tabel `users` kosong + `SETUP_KEY` valid) | Publik* | Tolak (403) | Tolak (403) | Tolak (403) | Tolak (403) |
 | **Login & Logout** (`POST` + CSRF) | Publik | Penuh | Penuh | Penuh | Penuh |
 | **Ganti Password Pribadi** (`/akun`) | Redirect Login | Pribadi | Pribadi | Pribadi | Pribadi |
-| **Portal Admin** (ringkasan akun, login terakhir, pintu modul) | Redirect Login | Penuh | Tolak (403) | Tolak (403) | Tolak (403) |
+| **Portal Admin** (ringkasan akun, login terakhir, akses cepat admin) | Redirect Login | Penuh | Tolak (403) | Tolak (403) | Tolak (403) |
 | **Kelola Pengguna** (CRUD akun, `id_petugas`/`unit_kerja`, reset password, toggle aktif) | Redirect Login | Penuh* | Tolak (403) | Tolak (403) | Tolak (403) |
 | **Pengaturan Aplikasi** (UMK, batas atas upah, tarif iuran, judul & pejabat Excel BAR) | Redirect Login | Penuh | Tolak (403) | Tolak (403) | Tolak (403) |
-| **Modul PKP — UI & API** (SiBlast-WE, AutoDebit, REHAB, Rekap PPU BU/PN, Menu LUNAS, Template, Export) | Redirect / 401 | Penuh | Penuh | Tolak (403) | Tolak (403) |
-| **Modul Kepesertaan** (Dashboard, Master BU + Sub Unit, VLOOKUP PDTT, BAR, Cetak Excel BAR, Panduan) | Redirect Login | Penuh | Tolak (403) | Penuh | Tolak (403) |
-| **Modul Yanfaskes — FKTP, FKRTL & Penunjang** (Dashboard, Rekap, Daftar, Form, Checklist, Salin Tahun, Import/Export) | Redirect Login | Penuh | Tolak (403) | Tolak (403) | Penuh |
-| **Modul Yanfaskes — Endpoint Berkas Lampiran** (Upload, Lihat/Unduh, Hapus) | Redirect / 401 | Penuh | Tolak (403) | Tolak (403) | Penuh |
+| **Modul PKP — UI & API** (SiBlast-WE, AutoDebit, REHAB, Rekap PPU BU/PN, Menu LUNAS, Template, Export) | Redirect / 401 | Tolak (403) | Penuh | Tolak (403) | Tolak (403) |
+| **Modul Kepesertaan** (Dashboard, Master BU + Sub Unit, VLOOKUP PDTT, BAR, Cetak Excel BAR, Panduan) | Redirect Login | Tolak (403) | Tolak (403) | Penuh | Tolak (403) |
+| **Modul Yanfaskes — FKTP, FKRTL & Penunjang** (Dashboard, Rekap, Daftar, Form, Checklist, Salin Tahun, Import/Export) | Redirect Login | Tolak (403) | Tolak (403) | Tolak (403) | Penuh |
+| **Modul Yanfaskes — Endpoint Berkas Lampiran** (Upload, Lihat/Unduh, Hapus) | Redirect / 401 | Tolak (403) | Tolak (403) | Tolak (403) | Penuh |
 
 *\*Catatan batasan khusus Admin*: Admin tidak diperbolehkan menonaktifkan atau menghapus akun yang sedang ia gunakan sendiri saat ini.
 
 ### 2.3 Aturan Bisnis Autentikasi & Otorisasi
-1. **Validasi Level Divisi Saat Login**: Pengguna memilih level akses (`PKP`, `Kepesertaan`, `Yanfaskes`, atau `Admin`) saat masuk. Akun non-admin wajib cocok dengan divisi yang dipilih; akun `admin` dapat masuk lewat pilihan `Admin` (menuju Portal Admin) atau langsung memilih salah satu divisi (menuju halaman awal divisi tersebut).
+1. **Validasi Level Divisi Saat Login**: Pengguna memilih level akses (`PKP`, `Kepesertaan`, `Yanfaskes`, atau `Admin`) saat masuk. Setiap akun (termasuk `admin`) wajib cocok dengan divisi yang dipilih saat login dan hanya dapat mengakses rute divisinya masing-masing.
 2. **Proteksi Brute-Force**: Setelah **5 kali** gagal password berturut-turut, akun terkunci otomatis selama **10 menit** (`terkunci_sampai`). Reset password oleh admin otomatis membuka kunci dan mereset penghitung gagal. Verifikasi password tetap dieksekusi dengan hash dummy saat username tidak ditemukan untuk mencegah *timing enumeration*.
 3. **Validasi Sesi Real-Time (Perbaikan Temuan Keamanan)**: Pada setiap permintaan terautentikasi (baik halaman web maupun endpoint JSON), middleware autentikasi **wajib memverifikasi ulang** keberadaan akun dan status `aktif = 1` (serta kecocokan divisi) di database. Jika admin menonaktifkan atau menghapus akun, sesi pengguna tersebut langsung digugurkan pada permintaan berikutnya.
 4. **Proteksi CSRF & Sesi**: Setiap aksi pengubah state (`POST`/`PUT`/`PATCH`/`DELETE`, termasuk **Logout**) wajib memvalidasi token CSRF. Regenerasi session ID (`session_regenerate_id(true)`) wajib dilakukan saat login berhasil; cookie sesi menggunakan `HttpOnly`, `SameSite=Lax`, dan `Secure` otomatis saat HTTPS.

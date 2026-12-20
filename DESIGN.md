@@ -457,7 +457,7 @@ flowchart LR
 ### 5.3 Portal Admin (`/admin/portal`), Kelola Pengguna (`/admin/pengguna`), Pengaturan (`/admin/pengaturan`) & Akun (`/akun`)
 
 **Alur Pengguna**:
-- **Portal Admin**: Admin melihat ringkasan 3 kartu akun (Total, Aktif, Nonaktif), 3 kartu pintu masuk modul divisi (masing-masing dengan jumlah akun aktif & tautan langsung ke `/pkp`, `/kepesertaan`, `/yanfaskes`), tabel 6 login terakhir, serta panel Akses Cepat *(tanpa tautan yatim `backup.php` di v1)*.
+- **Portal Admin**: Admin melihat ringkasan 3 kartu akun (Total, Aktif, Nonaktif), 3 kartu informasi statistik akun per divisi (tanpa tautan masuk ke `/pkp`, `/kepesertaan`, `/yanfaskes`), tabel 6 login terakhir, serta panel Akses Cepat administrasi sistem (`/admin/pengguna`, `/admin/pengaturan`, `/admin/backup`, `/akun`).
 - **Kelola Pengguna**: Admin menambah akun baru (field *ID Petugas* dan *Unit Kerja* muncul dinamis hanya jika divisi = `kepesertaan`; tersedia tombol generator password acak 12 karakter), menyaring tabel berdasarkan divisi/pencarian, serta membuka modal *Edit*, modal *Reset Password* (sekaligus membuka kunci akun), tombol *Toggle Aktif/Nonaktif*, atau modal *Hapus Akun* (diblokir untuk akun sendiri).
 - **Pengaturan**: Admin mengubah UMK, batas atas upah, tarif iuran (%), dan teks judul/kota/pejabat BAR di kolom kiri, sementara kolom kanan (*sticky* di desktop) menampilkan **Pratinjau Dampak Iuran** (untuk upah `3,5 jt`, `7 jt`, `15 jt`) dan **Pratinjau Header & Tanda Tangan Excel BAR** secara real-time. Tombol *Kembalikan ke Bawaan* memunculkan modal konfirmasi standar.
 

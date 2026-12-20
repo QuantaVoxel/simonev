@@ -48,7 +48,7 @@ Sebelum mengimplementasikan modul atau perubahan besar, baca bagian relevan pada
 Gunakan alias middleware aktual berikut di `routes/web.php`:
 - `auth` -> `App\Middleware\AuthMiddleware` (memastikan sesi login ada).
 - `session_validator` -> `App\Middleware\SessionValidatorMiddleware` (**wajib** dipasang bersama `auth` pada setiap rute terautentikasi agar akun nonaktif/dihapus langsung gugur di DB — `SEC-02`).
-- `role:<divisi>` atau `divisi:<divisi>` -> `App\Middleware\RoleMiddleware` (`admin`, `pkp`, `kepesertaan`, `yanfaskes`; role `admin` otomatis diizinkan masuk ke semua divisi).
+- `role:<divisi>` atau `divisi:<divisi>` -> `App\Middleware\RoleMiddleware` (`admin`, `pkp`, `kepesertaan`, `yanfaskes`; role `admin` **tidak** otomatis diizinkan masuk ke divisi lain — hanya diizinkan pada rute `admin` dan ditolak HTTP 403 pada rute `pkp`, `kepesertaan`, maupun `yanfaskes`).
 - `csrf` -> `App\Middleware\CsrfMiddleware` (**wajib** pada seluruh `POST`/`PUT`/`DELETE`, mendukung form `_csrf` maupun header `X-CSRF-Token` untuk API JSON).
 - `guest` -> `App\Middleware\GuestMiddleware`.
 - `setup_guard` -> `App\Middleware\SetupGuardMiddleware`.

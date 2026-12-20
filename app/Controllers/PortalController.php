@@ -106,6 +106,17 @@ final class PortalController extends Controller
                 'status_class' => 'smv-badge-success',
                 'meta' => '10 parameter sistem',
             ],
+            [
+                'key' => 'admin',
+                'title' => 'Backup Database & Lampiran',
+                'description' => 'Unduh arsip ZIP berisi dump SQL database dan seluruh lampiran di storage/uploads.',
+                'url' => '/admin/backup',
+                'icon' => 'fa-solid fa-database',
+                'active_users' => (int) ($byDivisi['admin']['aktif'] ?? 0),
+                'status_label' => 'Khusus Admin',
+                'status_class' => 'smv-badge-info',
+                'meta' => 'Konfirmasi password & CSRF',
+            ],
         ];
 
         $namaAdmin = (string) ($this->session->get('nama') ?? 'Administrator');

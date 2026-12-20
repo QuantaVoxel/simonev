@@ -196,6 +196,10 @@ $initials = static function (string $name): string {
                     <i class="fa-solid fa-sliders fa-fw" aria-hidden="true"></i>
                     <span>Pengaturan iuran &amp; judul BAR</span>
                 </a>
+                <a href="<?= $e($url('/admin/backup')) ?>" class="smv-btn smv-btn-outline justify-content-start">
+                    <i class="fa-solid fa-database fa-fw" aria-hidden="true"></i>
+                    <span>Backup database &amp; lampiran (.zip)</span>
+                </a>
                 <a href="<?= $e($url('/akun')) ?>" class="smv-btn smv-btn-outline justify-content-start">
                     <i class="fa-solid fa-key fa-fw" aria-hidden="true"></i>
                     <span>Ganti password akun saya</span>

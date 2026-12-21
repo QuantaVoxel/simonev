@@ -5,6 +5,7 @@
 
 # Dependencies
 vendor/
+!public/assets/vendor
 
 # Storage & runtime generated files
 storage/logs/*.log

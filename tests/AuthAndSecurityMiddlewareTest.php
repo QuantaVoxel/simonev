@@ -194,6 +194,7 @@ final class AuthAndSecurityMiddlewareTest extends TestCase
                 '_csrf' => $token,
                 'username' => 'staf_pkp',
                 'password' => 'SalahPassword',
+                'divisi' => 'pkp',
             ]));
             self::assertSame(422, $res->status());
             self::assertStringContainsString('Username atau password salah', $res->content());
@@ -204,6 +205,7 @@ final class AuthAndSecurityMiddlewareTest extends TestCase
             '_csrf' => $token,
             'username' => 'staf_pkp',
             'password' => 'SalahPassword',
+            'divisi' => 'pkp',
         ]));
         self::assertSame(429, $fifth->status());
         self::assertStringContainsString('terkunci', strtolower($fifth->content()));
@@ -213,6 +215,7 @@ final class AuthAndSecurityMiddlewareTest extends TestCase
             '_csrf' => $token,
             'username' => 'staf_pkp',
             'password' => 'PasswordPkp123!',
+            'divisi' => 'pkp',
         ]));
         self::assertSame(429, $whileLocked->status());
         self::assertStringContainsString('menit', $whileLocked->content());
@@ -220,21 +223,31 @@ final class AuthAndSecurityMiddlewareTest extends TestCase
         // Simulasikan waktu kunci berakhir
         $this->pdo->exec("UPDATE users SET terkunci_sampai = DATE_SUB(NOW(), INTERVAL 1 SECOND) WHERE username = 'staf_pkp'");
 
-        // Form login tidak lagi memuat pilihan level akses (divisi)
+        // Form login memuat pilihan level akses (divisi)
         $loginPage = $app->handle($this->makeRequest('GET', '/login'));
         self::assertSame(200, $loginPage->status());
-        self::assertStringNotContainsString('name="divisi"', $loginPage->content());
-        self::assertStringNotContainsString('Level Akses', $loginPage->content());
-        self::assertStringNotContainsString('smvLoginLiveLabel', $loginPage->content());
+        self::assertStringContainsString('name="divisi"', $loginPage->content());
+        self::assertStringContainsString('Level Akses', $loginPage->content());
+        self::assertStringContainsString('smvLoginLiveLabel', $loginPage->content());
         self::assertStringContainsString('name="username"', $loginPage->content());
         self::assertStringContainsString('name="password"', $loginPage->content());
 
-        // Input "divisi" palsu dari klien diabaikan: tujuan ditentukan oleh divisi akun (pkp) -> /pkp
-        $ok = $app->handle($this->makeRequest('POST', '/login', post: [
+        // Coba masuk ke divisi lain ditolak
+        $wrongDiv = $app->handle($this->makeRequest('POST', '/login', post: [
             '_csrf' => $token,
             'username' => 'staf_pkp',
             'password' => 'PasswordPkp123!',
             'divisi' => 'yanfaskes',
+        ]));
+        self::assertSame(422, $wrongDiv->status());
+        self::assertStringContainsString('tidak terdaftar pada divisi', $wrongDiv->content());
+
+        // Login valid ke divisi pkp berhasil & redirect ke /pkp
+        $ok = $app->handle($this->makeRequest('POST', '/login', post: [
+            '_csrf' => $token,
+            'username' => 'staf_pkp',
+            'password' => 'PasswordPkp123!',
+            'divisi' => 'pkp',
         ]));
         self::assertSame(302, $ok->status());
         self::assertStringEndsWith('/pkp', (string) ($ok->headers()['Location'] ?? ''));
@@ -260,6 +273,7 @@ final class AuthAndSecurityMiddlewareTest extends TestCase
             '_csrf' => $token,
             'username' => 'pkp_aktif',
             'password' => 'PasswordPkp123!',
+            'divisi' => 'pkp',
         ]));
         self::assertSame(302, $loginRes->status());
 
@@ -286,6 +300,7 @@ final class AuthAndSecurityMiddlewareTest extends TestCase
             '_csrf' => $token2,
             'username' => 'pkp_aktif',
             'password' => 'PasswordPkp123!',
+            'divisi' => 'pkp',
         ]));
         self::assertSame($pkpId, (int) ($_SESSION['user_id'] ?? 0));
 
@@ -327,6 +342,7 @@ final class AuthAndSecurityMiddlewareTest extends TestCase
             '_csrf' => $token,
             'username' => 'kep_u',
             'password' => 'KepPass123!',
+            'divisi' => 'kepesertaan',
         ]));
 
         self::assertSame(200, $app->handle($this->makeRequest('GET', '/kepesertaan'))->status());
@@ -344,13 +360,22 @@ final class AuthAndSecurityMiddlewareTest extends TestCase
         self::assertSame(302, $logoutRes->status());
         self::assertArrayNotHasKey('user_id', $_SESSION);
 
-        // Login admin tanpa memilih divisi; input "divisi" palsu tetap diabaikan -> /admin/portal
+        // Login sebagai admin dengan memilih divisi lain ditolak
+        $wrongAdminDiv = $app->handle($this->makeRequest('POST', '/login', post: [
+            '_csrf' => Csrf::token(),
+            'username' => 'admin_u',
+            'password' => 'AdminPass123!',
+            'divisi' => 'pkp',
+        ]));
+        self::assertSame(422, $wrongAdminDiv->status());
+        self::assertStringContainsString('tidak terdaftar pada divisi', $wrongAdminDiv->content());
+
         $loginAdminToken = Csrf::token();
         $adminLogin = $app->handle($this->makeRequest('POST', '/login', post: [
             '_csrf' => $loginAdminToken,
             'username' => 'admin_u',
             'password' => 'AdminPass123!',
-            'divisi' => 'pkp',
+            'divisi' => 'admin',
         ]));
         self::assertSame(302, $adminLogin->status());
         self::assertStringEndsWith('/admin/portal', (string) ($adminLogin->headers()['Location'] ?? ''));
@@ -411,6 +436,7 @@ final class AuthAndSecurityMiddlewareTest extends TestCase
             '_csrf' => $token,
             'username' => 'yan_u',
             'password' => 'LamaPass123!',
+            'divisi' => 'yanfaskes',
         ]));
 
         // GET /akun

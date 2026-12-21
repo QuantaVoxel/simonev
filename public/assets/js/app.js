@@ -394,7 +394,24 @@
             }
         });
 
-        // 7. Indikator kekuatan & kesesuaian password di halaman Akun (/akun)
+        // 7. Sinkronisasi label divisi & warna aksen halaman Login
+        const loginDivSelect = document.getElementById('divisi');
+        const loginLiveLabel = document.getElementById('smvLoginLiveLabel');
+        if (loginDivSelect && document.body.classList.contains('smv-auth-body')) {
+            const syncDivision = function () {
+                const opt = loginDivSelect.options[loginDivSelect.selectedIndex];
+                const val = loginDivSelect.value || 'pkp';
+                document.body.setAttribute('data-division', val);
+                if (loginLiveLabel) {
+                    loginLiveLabel.textContent = (opt && opt.value)
+                        ? (opt.getAttribute('data-label') || opt.textContent)
+                        : 'Pilih level akses';
+                }
+            };
+            loginDivSelect.addEventListener('change', syncDivision);
+        }
+
+        // 8. Indikator kekuatan & kesesuaian password di halaman Akun (/akun)
         const pwInput = document.getElementById('new_password');
         const pwConfirm = document.getElementById('new_password_confirmation');
         const meterBar = document.getElementById('smvPwMeterBar');

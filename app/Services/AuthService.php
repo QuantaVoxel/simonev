@@ -29,10 +29,6 @@ final class AuthService
     /**
      * Memproses autentikasi login beserta proteksi brute-force lockout dan pencatatan log.
      *
-     * Pengguna tidak perlu memilih divisi/level akses: divisi dibaca dari record akun
-     * pada tabel `users`, lalu pengguna diarahkan ke dashboard divisi tersebut
-     * (`Divisi::homeUrl()`).
-     *
      * @return array{
      *     ok: bool,
      *     code?: string,
@@ -45,10 +41,20 @@ final class AuthService
     public function attemptLogin(
         string $username,
         string $password,
+        string $selectedDivisi,
         string $ip = '',
         string $userAgent = '',
     ): array {
         $cleanUsername = trim($username);
+        $selected = Divisi::tryFromInput($selectedDivisi);
+
+        if ($selected === null) {
+            return [
+                'ok' => false,
+                'code' => 'invalid_division',
+                'error' => 'Silakan pilih level akses divisi terlebih dahulu.',
+            ];
+        }
 
         if ($cleanUsername === '' || $password === '') {
             return [
@@ -155,7 +161,22 @@ final class AuthService
             return [
                 'ok' => false,
                 'code' => 'invalid_user_division',
-                'error' => 'Divisi akun Anda tidak dikenali sehingga tidak dapat diarahkan ke dashboard. Hubungi administrator.',
+                'error' => 'Konfigurasi divisi akun tidak valid. Hubungi administrator.',
+            ];
+        }
+
+        if ($userDivisi !== $selected) {
+            $this->safeLogWarning('Login ditolak: level akses divisi tidak cocok', [
+                'username' => $cleanUsername,
+                'user_divisi' => $userDivisi->value,
+                'selected_divisi' => $selected->value,
+                'ip' => $ip,
+            ]);
+
+            return [
+                'ok' => false,
+                'code' => 'division_mismatch',
+                'error' => 'Akun ini tidak terdaftar pada divisi ' . $selected->shortLabel() . '.',
             ];
         }
 
@@ -183,13 +204,13 @@ final class AuthService
         $this->session->set('unit_kerja', $sessionUser['unit_kerja']);
         $this->session->set('user', $sessionUser);
 
-        $redirectTarget = $userDivisi->homeUrl();
+        $redirectTarget = $selected->homeUrl();
 
         $this->safeLogInfo('Login berhasil', [
             'user_id' => $userId,
             'username' => $sessionUser['username'],
             'divisi' => $sessionUser['divisi'],
-            'redirect' => $redirectTarget,
+            'target_divisi' => $selected->value,
             'ip' => $ip,
         ]);
 
